@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expense Tracker Backend — Interactive Offline Academy</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --text: #0f172a;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --ok: #15803d;
+    --ok-soft: #dcfce7;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --err: #b91c1c;
+    --err-soft: #fee2e2;
+    --code-bg: #0f172a;
+    --code-fg: #e2e8f0;
+    --radius: 12px;
+  }
+  body.dark {
+    --bg: #090e1a;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #334155;
+    --accent: #60a5fa;
+    --accent-soft: #1e3a8a;
+    --ok: #4ade80;
+    --ok-soft: #14532d;
+    --warn: #fbbf24;
+    --warn-soft: #451a03;
+    --err: #f87171;
+    --err-soft: #450a0a;
+    --code-bg: #020617;
+    --code-fg: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
+  header {
+    position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .brand h1 { margin: 0; font-size: 1.12rem; }
+  .brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+  .nav-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    padding: 7px 12px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; transition: 0.15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  body.dark button.active { color: #090e1a; }
+  main { max-width: 1340px; margin: 18px auto; padding: 0 16px 70px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .split-files { display: grid; grid-template-columns: 245px 1fr 370px; gap: 14px; align-items: start; }
+  @media (max-width: 1100px) { .split-files { grid-template-columns: 1fr; } }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; }
+  .b-ok { background: var(--ok-soft); color: var(--ok); }
+  .b-warn { background: var(--warn-soft); color: var(--warn); }
+  .b-err { background: var(--err-soft); color: var(--err); }
+  .b-info { background: var(--accent-soft); color: var(--accent); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+  pre { background: var(--code-bg); color: var(--code-fg); padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 0.84rem; line-height: 1.45; margin: 8px 0 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.86rem; }
+  th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--surface-2); }
+
+  /* Kitchen Analogy Cards */
+  .kitchen-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin: 12px 0; }
+  .station {
+    border: 2px solid var(--border); border-radius: 10px; padding: 11px 10px; background: var(--surface-2);
+    cursor: pointer; text-align: left; transition: 0.15s;
+  }
+  .station:hover, .station.sel { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
+  .station .role { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+  .station .title { font-size: 0.95rem; font-weight: 700; margin: 3px 0; }
+  .station .file { font-size: 0.78rem; font-family: ui-monospace, monospace; color: var(--accent); }
+
+  /* Sequence Flow Rail */
+  .flow-rail { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0; }
+  .layer-box { border: 2px solid var(--border); border-radius: 8px; padding: 9px 8px; text-align: center; background: var(--surface-2); font-size: 0.82rem; font-weight: 700; transition: 0.2s; }
+  .layer-box small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .layer-box.lit { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
+  .layer-box.lit-err { border-color: var(--err); background: var(--err-soft); }
+
+  /* Line-by-line code viewer */
+  .file-list button { width: 100%; text-align: left; margin-bottom: 5px; font-size: 0.81rem; font-family: ui-monospace, monospace; padding: 6px 9px; }
+  .code-lines { background: var(--code-bg); color: var(--code-fg); border-radius: 8px; padding: 8px 0; overflow-x: auto; max-height: 640px; overflow-y: auto; }
+  .cline {
+    display: grid; grid-template-columns: 44px 1fr; padding: 2px 12px 2px 0; cursor: pointer;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.83rem; line-height: 1.5; border-left: 3px solid transparent;
+  }
+  .cline:hover { background: rgba(96, 165, 250, 0.14); }
+  .cline.active { background: rgba(37, 99, 235, 0.28); border-left-color: #60a5fa; }
+  .cline.gap { background: rgba(245, 158, 11, 0.16); border-left-color: #f59e0b; }
+  .cline .ln { color: #64748b; text-align: right; padding-right: 12px; user-select: none; }
+  .cline .txt { white-space: pre; }
+
+  /* Playground inputs */
+  textarea, input[type="text"], select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-2); color: var(--text); font-family: ui-monospace, monospace; font-size: 0.85rem;
+  }
+  label { display: block; font-size: 0.82rem; font-weight: 700; margin: 8px 0 4px; color: var(--muted); }
+  .jwt-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .jwt-part { padding: 8px 10px; border-radius: 8px; font-family: ui-monospace, monospace; font-size: 0.78rem; word-break: break-all; flex: 1; min-width: 180px; }
+
+  .diagram-img { width: 100%; border: 1px solid var(--border); border-radius: 8px; cursor: zoom-in; background: #fff; }
+  .modal { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(2,6,23,0.88); padding: 20px; align-items: center; justify-content: center; }
+  .modal.open { display: flex; }
+  .modal img { max-width: 96vw; max-height: 92vh; border-radius: 8px; background: #fff; }
+  .quiz-opt { display: block; width: 100%; text-align: left; margin-top: 7px; font-weight: 500; }
+  .quiz-opt.correct { background: var(--ok-soft); border-color: var(--ok); }
+  .quiz-opt.wrong { background: var(--err-soft); border-color: var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Expense Tracker Backend — Interactive Offline Academy</h1>
+    <p>100% offline • No internet required • Built directly from <code>backend/src/</code> &amp; <code>backend/sql/schema.sql</code></p>
+  </div>
+  <div class="nav-tabs" role="tablist">
+    <button class="tab-btn active" data-tab="big">1. Big Picture</button>
+    <button class="tab-btn" data-tab="play">2. Live Mini-Backend</button>
+    <button class="tab-btn" data-tab="code">3. Line-by-Line Code</button>
+    <button class="tab-btn" data-tab="diagrams">4. Diagrams (4)</button>
+    <button class="tab-btn" data-tab="schema">5. Schema &amp; Gaps</button>
+    <button class="tab-btn" data-tab="quiz">6. Self-Test &amp; Runbook</button>
+    <button id="themeBtn" title="Toggle Light/Dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <!-- TAB 1: BIG PICTURE & ANALOGY + STEP SIMULATOR -->
+  <section id="tab-big" class="panel active">
+    <div class="card">
+      <h2 style="margin-top:0">How a Backend Works (The Restaurant Analogy — Click Any Station!)</h2>
+      <p>Never touched backend before? Every HTTP request works just like ordering food at a restaurant. Click any box below to see its real-world role and the exact file in this project:</p>
+      <div class="kitchen-grid" id="kitchenGrid"></div>
+      <div id="kitchenDetail" class="card" style="background:var(--surface-2);margin-bottom:0"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Step-by-Step Request Flow Walkthrough</h2>
+      <p>Pick a scenario and step through every layer (or hit <strong>Auto-Play</strong>) to watch data travel from Client to PostgreSQL and back.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px" id="scenarioBtns"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <button id="prevStepBtn">Previous</button>
+        <button id="nextStepBtn" class="active">Next Step</button>
+        <button id="autoPlayBtn">Auto-Play</button>
+        <button id="resetStepBtn">Reset</button>
+        <span id="stepCounter" style="font-weight:700;margin-left:8px"></span>
+      </div>
+      <div class="flow-rail" id="flowRail">
+        <div class="layer-box" data-layer="client">Client<small>curl / Frontend</small></div>
+        <div class="layer-box" data-layer="server">server.py<small>HTTP + CORS</small></div>
+        <div class="layer-box" data-layer="router">router.py<small>URL Match</small></div>
+        <div class="layer-box" data-layer="handler">handlers/<small>Status Mapper</small></div>
+        <div class="layer-box" data-layer="auth">auth.py<small>bcrypt / JWT</small></div>
+        <div class="layer-box" data-layer="service">services/<small>Rules</small></div>
+        <div class="layer-box" data-layer="repo">repositories/<small>SQL (%s)</small></div>
+        <div class="layer-box" data-layer="db">db.py + PG<small>Commit</small></div>
+      </div>
+      <div id="stepDetail" class="card" style="background:var(--surface-2);margin-bottom:0"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: LIVE MINI-BACKEND SIMULATOR -->
+  <section id="tab-play" class="panel">
+    <div class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <h2 style="margin:0">Live In-Browser Mini-Backend + Simulated PostgreSQL</h2>
+          <p style="margin:4px 0 0;color:var(--muted)">Send real requests offline! Watch how the router, auth, validation, and PostgreSQL tables react.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="margin:0">Engine Mode:</label>
+          <select id="engineMode" style="width:auto">
+            <option value="fixed">Fixed Target Flow (Working End-to-End)</option>
+            <option value="current">Current Repo Code (Demonstrates Gaps #1-#6)</option>
+          </select>
+          <button id="resetDbBtn">Reset DB</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0" id="presetBtns"></div>
+
+      <div class="grid-2">
+        <div class="card" style="background:var(--surface-2);margin:0">
+          <h3 style="margin-top:0">1. Build HTTP Request</h3>
+          <div style="display:grid;grid-template-columns:130px 1fr;gap:8px">
+            <div>
+              <label for="reqMethod">Method</label>
+              <select id="reqMethod">
+                <option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>OPTIONS</option>
+              </select>
+            </div>
+            <div>
+              <label for="reqPath">Path</label>
+              <input type="text" id="reqPath" value="/auth/register">
+            </div>
+          </div>
+          <label for="reqAuth">Authorization Header (auto-filled when you Login!)</label>
+          <input type="text" id="reqAuth" placeholder="Bearer <token>">
+          <label for="reqBody">JSON Request Body</label>
+          <textarea id="reqBody" rows="6">{"email": "ali@example.com", "password": "secret123"}</textarea>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+            <button id="sendReqBtn" class="active">Send Request</button>
+          </div>
+          <div id="jwtInspector" style="margin-top:12px"></div>
+        </div>
+
+        <div class="card" style="background:var(--surface-2);margin:0">
+          <h3 style="margin-top:0">2. Execution Trace &amp; HTTP Response</h3>
+          <div id="simResponse"><p style="color:var(--muted)">Click a preset or <strong>Send Request</strong> to execute the backend pipeline.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">3. Live Simulated PostgreSQL Tables (<code>sql/schema.sql</code>)</h3>
+      <div class="grid-2">
+        <div>
+          <strong>Table: <code>users</code></strong>
+          <div id="dbUsersView"></div>
+        </div>
+        <div>
+          <strong>Table: <code>expenses</code></strong>
+          <div id="dbExpensesView"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LINE-BY-LINE CODE EXPLORER -->
+  <section id="tab-code" class="panel">
+    <div class="card" style="padding:12px 18px">
+      <strong>Line-by-Line Code Explorer:</strong> Pick any file on the left, then <strong>click any line of code</strong> (or use Prev/Next Line) to see what every keyword, attribute, and SQL statement does. Amber lines highlight real integration gaps.
+    </div>
+    <div class="split-files">
+      <div class="card file-list">
+        <h3 style="margin-top:0">All 13 Files</h3>
+        <div id="fileBtns"></div>
+      </div>
+      <div class="card" id="codeMiddle"></div>
+      <div class="card" id="lineInspector" style="position:sticky;top:76px"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: VISUAL DIAGRAMS -->
+  <section id="tab-diagrams" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0">1. Layered Architecture</h3>
+        <p>Shows all 6 layers and dashed orange TODO/mismatch edges. Click to zoom.</p>
+        <img class="diagram-img" src="./diagrams/01_layered_architecture.png" alt="Layered Architecture Diagram">
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">2. Login + POST /expenses Sequence</h3>
+        <p>Shows exact function calls across actors and all error status codes. Click to zoom.</p>
+        <img class="diagram-img" src="./diagrams/02_auth_expense_sequence.png" alt="Auth & Expense Sequence Diagram">
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">3. PostgreSQL Schema ERD</h3>
+        <p>Parsed from <code>sql/schema.sql</code> (`users` 1:N `expenses`, `ON DELETE CASCADE`). Click to zoom.</p>
+        <img class="diagram-img" src="./diagrams/03_db_schema_erd.png" alt="Database Schema ERD">
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">4. Beginner Visual Cheat Sheet</h3>
+        <p>HTTP Request/Response anatomy, all 9 status codes, bcrypt vs JWT, and DB commit/rollback. Click to zoom.</p>
+        <img class="diagram-img" src="./diagrams/04_backend_cheatsheet.png" alt="Backend Visual Cheat Sheet">
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: SCHEMA & GAPS -->
+  <section id="tab-schema" class="panel">
+    <div class="card">
+      <h2 style="margin-top:0">Real PostgreSQL Schema (<code>sql/schema.sql</code>)</h2>
+      <div class="grid-2">
+        <div>
+          <h3>Table: <code>users</code></h3>
+          <table>
+            <thead><tr><th>Column</th><th>Type &amp; Constraints</th><th>Used By Repo</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>SERIAL PRIMARY KEY</code></td><td><code>RETURNING id</code> / <code>WHERE id = %s</code></td></tr>
+              <tr><td><code>email</code></td><td><code>VARCHAR(255) NOT NULL UNIQUE</code></td><td><code>INSERT</code> / <code>WHERE email = %s</code></td></tr>
+              <tr><td><code>password_hash</code></td><td><code>TEXT NOT NULL</code></td><td><code>INSERT</code> / <code>SELECT</code> (bcrypt string)</td></tr>
+              <tr><td><code>created_at</code></td><td><code>TIMESTAMPTZ NOT NULL DEFAULT NOW()</code></td><td><code>RETURNING</code> / <code>SELECT</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Table: <code>expenses</code></h3>
+          <table>
+            <thead><tr><th>Column</th><th>Type &amp; Constraints</th><th>Used By Repo</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>SERIAL PRIMARY KEY</code></td><td><code>RETURNING id</code> / <code>WHERE id = %s</code></td></tr>
+              <tr><td><code>user_id</code></td><td><code>INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE</code></td><td><code>INSERT</code> / <code>WHERE user_id = %s</code></td></tr>
+              <tr><td><code>title</code></td><td><code>VARCHAR(255) NOT NULL</code></td><td><code>INSERT</code> / <code>UPDATE</code> / <code>SELECT</code></td></tr>
+              <tr><td><code>amount</code></td><td><code>NUMERIC(10, 2) NOT NULL CHECK (amount &gt; 0)</code></td><td><code>INSERT</code> / <code>UPDATE</code> / <code>SELECT</code></td></tr>
+              <tr><td><code>category</code></td><td><code>VARCHAR(50) NOT NULL CHECK (category IN ('Groceries','Leisure','Electronics','Utilities','Clothing','Health','Others'))</code></td><td><code>INSERT</code> / <code>UPDATE</code> / <code>SELECT</code></td></tr>
+              <tr><td><code>expense_date</code></td><td><code>DATE NOT NULL</code></td><td><code>INSERT</code> / <code>UPDATE</code> / <code>ORDER BY expense_date DESC</code></td></tr>
+              <tr><td><code>created_at</code></td><td><code>TIMESTAMPTZ NOT NULL DEFAULT NOW()</code></td><td><code>RETURNING</code> / <code>SELECT</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">6 Real Cross-File Mismatches in the Codebase</h2>
+      <table>
+        <thead><tr><th>#</th><th>Files</th><th>What Exists Today</th><th>Why It Fails &amp; Fix</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge b-err">1</span></td><td><code>src/server.py</code> vs <code>auth.py</code>, <code>router.py</code></td><td>Imports <code>decode_token</code> and <code>handle_request(method, path, query, body, user_id, headers)</code>.</td><td><code>ImportError</code> on startup. Align to <code>jwt_verify</code> and <code>route_request(method, path, headers, body)</code>.</td></tr>
+          <tr><td><span class="badge b-err">2</span></td><td><code>src/handlers/expense_handler.py</code> vs <code>auth.py</code></td><td>Imports <code>jwt_decode</code> and requires int <code>payload.get("user_id")</code>.</td><td><code>auth.py</code> has <code>jwt_verify</code> and writes <code>{"sub": str(user_id)}</code>. Convert <code>int(payload["sub"])</code> &amp; wrap <code>ValueError</code> as <code>PermissionError</code> -> <code>401</code>.</td></tr>
+          <tr><td><span class="badge b-err">3</span></td><td><code>src/handlers/auth_handler.py</code> vs <code>user_repo.py</code></td><td>Unpacks 4 items: <code>user_id, clean_email, _, created_at = user</code>.</td><td><code>create_user</code> returns 3 items <code>(id, email, created_at)</code> -> <code>ValueError</code> -> <code>400</code>. Unpack 3 items.</td></tr>
+          <tr><td><span class="badge b-err">4</span></td><td><code>src/services/expense_service.py</code> vs <code>expenses_repo.py</code></td><td>Calls <code>create_expense</code> / <code>update_expense</code> without <code>expense_date</code>.</td><td>Raises <code>TypeError</code> -> <code>500</code>; DB also requires <code>expense_date DATE NOT NULL</code>. Pass &amp; validate <code>expense_date</code>.</td></tr>
+          <tr><td><span class="badge b-warn">5</span></td><td><code>expense_service.py</code> vs <code>schema.sql</code></td><td>Lowercases category via <code>category.strip().lower()</code>.</td><td><code>schema.sql</code> <code>CHECK</code> requires TitleCase (<code>'Groceries'</code>, etc.) -> Postgres <code>CheckViolation</code> -> <code>500</code>.</td></tr>
+          <tr><td><span class="badge b-warn">6</span></td><td><code>expenses_repo.py</code> + <code>server.py</code></td><td>Repos return raw tuples with <code>Decimal</code>, <code>date</code>, <code>datetime</code>.</td><td><code>json.dumps()</code> raises <code>TypeError</code> -> <code>500</code>. Convert rows to JSON-safe dicts.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 6: SELF-TEST QUIZ, GLOSSARY & RUNBOOK -->
+  <section id="tab-quiz" class="panel">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="margin:0">Self-Test Lab: Master Every Piece (10 Scenarios)</h2>
+          <p style="margin:4px 0 0;color:var(--muted)">Progress saves automatically in your browser (offline <code>localStorage</code>).</p>
+        </div>
+        <div><span class="badge b-info" id="quizScore">Score: 0 / 10</span> <button id="resetQuizBtn">Reset Quiz</button></div>
+      </div>
+      <div id="quizContainer" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Searchable Backend Glossary</h2>
+      <input type="text" id="glossarySearch" placeholder="Type to filter (e.g., JWT, self.rfile, bcrypt, contextmanager, 404, CORS)..." style="margin-bottom:10px">
+      <div id="glossaryList" class="grid-2"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Local Offline Runbook</h2>
+      <pre>cd /home/muslimbek/Desktop/Soft_Landing/exp_tracker_webapp/backend
+uv sync
+createdb expense_tracker
+psql "$DATABASE_URL" -f sql/schema.sql
+uv run python -m src.server   # resolve Section 3 / Tab 5 gaps first
+uv run pytest                 # tests/ is currently empty
+uv run ruff check src &amp;&amp; uv run pyright src</pre>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="imgModal" role="dialog" aria-label="Zoomed diagram"><img id="modalImg" src="" alt="Zoomed diagram"></div>
+
+<script>
+const FILES_DATA = [{"name": "src/config.py", "layer": "Config", "purpose": "Loads .env secrets (DATABASE_URL, JWT_SECRET) once at startup and fails fast if missing.", "lines": [{"n": 1, "code": "import os", "note": "Imports Python's built-in `os` module to read operating system environment variables (`os.getenv`).", "gap": null}, {"n": 2, "code": "from pathlib import Path", "note": "Imports `Path` from `pathlib` for cross-platform filesystem path handling.", "gap": null}, {"n": 3, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 4, "code": "from dotenv import load_dotenv", "note": "Imports `load_dotenv` from `python-dotenv`, which reads `KEY=VALUE` lines from a `.env` file into `os.environ`.", "gap": null}, {"n": 5, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 6, "code": "BASE_DIR = Path(__file__).resolve().parent.parent", "note": "`__file__` is this file's path; `.resolve()` makes it absolute; `.parent.parent` goes up from `src/config.py` -> `src/` -> `backend/`.", "gap": null}, {"n": 7, "code": "load_dotenv(BASE_DIR / \".env\")", "note": "Loads `backend/.env` into environment variables so `DATABASE_URL` and `JWT_SECRET` become readable via `os.getenv`.", "gap": null}, {"n": 8, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 9, "code": "database_url = os.getenv(\"DATABASE_URL\")", "note": "Reads `DATABASE_URL` from environment (returns `None` if not set).", "gap": null}, {"n": 10, "code": "jwt_secret = os.getenv(\"JWT_SECRET\")", "note": "Reads `JWT_SECRET` from environment (the secret key used to sign/verify JWT tokens).", "gap": null}, {"n": 11, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 12, "code": "if not database_url:", "note": "Fail-fast guard: if `DATABASE_URL` is missing or empty `\"\"`, stop immediately on import.", "gap": null}, {"n": 13, "code": "    raise RuntimeError(\"Missing DATABASE_URL\")", "note": "Raises `RuntimeError` so the server never starts silently without a database connection string.", "gap": null}, {"n": 14, "code": "if not jwt_secret:", "note": "Fail-fast guard: checks `JWT_SECRET` exists and is non-empty.", "gap": null}, {"n": 15, "code": "    raise RuntimeError(\"Missing JWT_SECRET\")", "note": "Raises `RuntimeError` so JWT signing/verification never runs with an empty secret.", "gap": null}]}, {"name": "src/db.py", "layer": "Database", "purpose": "Context manager opening a PostgreSQL connection via psycopg with auto commit/rollback/close.", "lines": [{"n": 1, "code": "import psycopg ", "note": "Imports `psycopg` (PostgreSQL v3 driver for Python).", "gap": null}, {"n": 2, "code": "from src.config import database_url ", "note": "Imports `database_url` from `src/config.py` (which already loaded `.env`).", "gap": null}, {"n": 3, "code": "from contextlib import contextmanager", "note": "Imports `@contextmanager` decorator so `get_connection()` can be used in a `with get_connection() as conn:` block.", "gap": null}, {"n": 4, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 5, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 6, "code": "@contextmanager", "note": "Marks `get_connection` as a context manager: code before `yield` runs on enter, code after `yield` runs on exit.", "gap": null}, {"n": 7, "code": "def get_connection():", "note": "Defines `get_connection()` taking no arguments.", "gap": null}, {"n": 8, "code": "    if not database_url:", "note": "Defensive check in case `database_url` is somehow empty.", "gap": null}, {"n": 9, "code": "        raise ValueError(\"DATABASE_URL is not set\")", "note": "Raises `ValueError` instead of letting `psycopg` connect with an empty DSN.", "gap": null}, {"n": 10, "code": "    conn = psycopg.connect(database_url)", "note": "Opens a live TCP database connection to PostgreSQL using `database_url`.", "gap": null}, {"n": 11, "code": "    try:", "note": "Starts `try` block so any error inside the `with` body can be rolled back cleanly.", "gap": null}, {"n": 12, "code": "        yield conn", "note": "`yield conn` pauses here and hands the open `conn` object to the repository's `with get_connection() as conn:` block.", "gap": null}, {"n": 13, "code": "        conn.commit()", "note": "Runs ONLY if the repository block finished with zero exceptions: permanently saves (`COMMIT`) all SQL writes.", "gap": null}, {"n": 14, "code": "    except Exception:", "note": "Catches ANY exception raised inside the repository SQL block.", "gap": null}, {"n": 15, "code": "        conn.rollback()", "note": "`conn.rollback()` undoes all uncommitted SQL changes from this block so partial data is never left behind.", "gap": null}, {"n": 16, "code": "        raise ", "note": "Re-raises the original exception so the service/handler/server knows something went wrong.", "gap": null}, {"n": 17, "code": "    finally:", "note": "`finally` ALWAYS runs (whether commit or rollback happened).", "gap": null}, {"n": 18, "code": "        conn.close()", "note": "`conn.close()` closes the PostgreSQL connection socket so connections don't leak.", "gap": null}]}, {"name": "src/auth.py", "layer": "Security", "purpose": "Hashes/verifies passwords with bcrypt and creates/verifies HS256 JWT tokens with PyJWT.", "lines": [{"n": 1, "code": "import bcrypt ", "note": "Imports `bcrypt` for slow, salted one-way password hashing.", "gap": null}, {"n": 2, "code": "from datetime import datetime, timezone, timedelta", "note": "Imports `datetime`, `timezone`, and `timedelta` to compute UTC token issue (`iat`) and expiration (`exp`) timestamps.", "gap": null}, {"n": 3, "code": "import jwt", "note": "Imports `jwt` (`PyJWT`) to encode and decode JSON Web Tokens.", "gap": null}, {"n": 4, "code": "from src.config import jwt_secret", "note": "Imports `jwt_secret` from `src/config.py`.", "gap": null}, {"n": 5, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 6, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 7, "code": "def hash_passwd(password: str) -> str:", "note": "Function `hash_passwd` takes a plaintext `password: str` and returns a `str` hash for storing in PostgreSQL.", "gap": null}, {"n": 8, "code": "    password = (password.encode(\"utf-8\"))", "note": "`bcrypt` requires raw `bytes`, so `.encode(\"utf-8\")` converts Python `str` into `bytes`.", "gap": null}, {"n": 9, "code": "    salt = bcrypt.gensalt()", "note": "`bcrypt.gensalt()` creates a unique random cryptographic salt (prevents rainbow-table attacks).", "gap": null}, {"n": 10, "code": "    hashed_password = bcrypt.hashpw(password, salt).decode(\"utf-8\")", "note": "Hashes password + salt with `bcrypt.hashpw`, then `.decode(\"utf-8\")` turns the resulting bytes back into a `str` for the DB.", "gap": null}, {"n": 11, "code": "    return hashed_password", "note": "Returns the bcrypt hash string (starts with `$2b$12$...`).", "gap": null}, {"n": 12, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 13, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 14, "code": "def verify_passwd(plain_passwd: str, hashed_passwd: str) -> bool:", "note": "Function `verify_passwd` compares a login `plain_passwd` against the `hashed_passwd` loaded from PostgreSQL.", "gap": null}, {"n": 15, "code": "    plain_passwd = (plain_passwd.encode(\"utf-8\"))", "note": "Converts candidate plaintext password to UTF-8 `bytes`.", "gap": null}, {"n": 16, "code": "    hashed_passwd = (hashed_passwd.encode(\"utf-8\"))", "note": "Converts stored bcrypt hash string to UTF-8 `bytes`.", "gap": null}, {"n": 17, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 18, "code": "    verification = bcrypt.checkpw(plain_passwd, hashed_passwd )", "note": "`bcrypt.checkpw` extracts the salt from `hashed_passwd`, re-hashes `plain_passwd`, and compares securely in constant time.", "gap": null}, {"n": 19, "code": "    return verification", "note": "Returns `True` if passwords match, `False` otherwise.", "gap": null}, {"n": 20, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 21, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 22, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 23, "code": "def jwt_create(user_id: int, expires_minutes: int=30) -> str:", "note": "Function `jwt_create` mints an HS256 JWT for `user_id` that expires after `expires_minutes` (default 30).", "gap": null}, {"n": 24, "code": "    now = datetime.now(timezone.utc)", "note": "Captures current UTC time (`datetime.now(timezone.utc)`).", "gap": null}, {"n": 25, "code": "    expires_at = now + timedelta(minutes=expires_minutes)", "note": "Computes exact UTC expiration timestamp (`now + 30 minutes`).", "gap": null}, {"n": 26, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 27, "code": "    payload = {", "note": "Starts the JWT claims dictionary (payload).", "gap": null}, {"n": 28, "code": "        \"sub\": str(user_id),", "note": "`\"sub\"` (Subject) stores the user ID as a string (`str(user_id)`), per JWT spec.", "gap": null}, {"n": 29, "code": "        \"iat\" : now,", "note": "`\"iat\"` (Issued At) records when the token was created.", "gap": null}, {"n": 30, "code": "        \"exp\": expires_at", "note": "`\"exp\"` (Expiration) tells `jwt.decode` to reject the token after this time.", "gap": null}, {"n": 31, "code": "    }", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 32, "code": "    encd_payload = jwt.encode(payload, jwt_secret, algorithm=\"HS256\")", "note": "Signs header + payload with `jwt_secret` using HMAC-SHA256 (`HS256`) and returns the `header.payload.signature` string.", "gap": null}, {"n": 33, "code": "    return encd_payload", "note": "Returns the encoded JWT string.", "gap": null}, {"n": 34, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 35, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 36, "code": "def jwt_verify(token : str):", "note": "Function `jwt_verify` validates and decodes a JWT string back into its payload dictionary.", "gap": null}, {"n": 37, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 38, "code": "        return jwt.decode(token, jwt_secret, algorithms=['HS256'])", "note": "`jwt.decode` verifies the `HS256` signature with `jwt_secret` and automatically checks `exp` hasn't passed.", "gap": null}, {"n": 39, "code": "    except jwt.InvalidTokenError as exc:", "note": "Catches `jwt.InvalidTokenError` (expired, tampered signature, malformed string, wrong algorithm).", "gap": null}, {"n": 40, "code": "        raise ValueError(\"Invalid or expired token\") from exc", "note": "Converts it to `ValueError(\"Invalid or expired token\")` preserving the original exception cause (`from exc`).", "gap": null}]}, {"name": "src/server.py", "layer": "HTTP Server", "purpose": "ThreadingHTTPServer + BaseHTTPRequestHandler: handles CORS, JSON parsing, auth header reading, and HTTP responses.", "lines": [{"n": 1, "code": "from __future__ import annotations", "note": "Enables postponed evaluation of type annotations (`X | Y`, forward references).", "gap": null}, {"n": 2, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 3, "code": "import json", "note": "Imports `json` to convert between HTTP JSON strings and Python `dict`/`list` objects.", "gap": null}, {"n": 4, "code": "import os", "note": "Imports `os` to read `HOST`, `PORT`, and `CORS_ALLOW_ORIGIN`.", "gap": null}, {"n": 5, "code": "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer", "note": "Imports Python's standard library multi-threaded HTTP server (`ThreadingHTTPServer`) and request base class (`BaseHTTPRequestHandler`).", "gap": null}, {"n": 6, "code": "from urllib.parse import parse_qs, urlparse", "note": "Imports `urlparse` and `parse_qs` to split `/expenses/5?foo=bar` into clean path + query dict.", "gap": null}, {"n": 7, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 8, "code": "# TODO: Replace these imports/names with the exact ones in src/router.py and src/auth.py", "note": "GAP #1: Developer comment noting `server.py` was written as a template with placeholder import names.", "gap": "1"}, {"n": 9, "code": "from src.auth import decode_token  # e.g. verify_token / decode_jwt", "note": "GAP #1: Tries to import `decode_token`, but `src/auth.py` actually defines `jwt_verify` -> causes `ImportError` on startup.", "gap": "1"}, {"n": 10, "code": "from src.router import handle_request  # e.g. route_request / dispatch", "note": "GAP #1: Tries to import `handle_request`, but `src/router.py` actually defines `route_request` -> causes `ImportError` on startup.", "gap": "1"}, {"n": 11, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 12, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 13, "code": "def _cors_headers() -> dict[str, str]:", "note": "Helper building Cross-Origin Resource Sharing (CORS) headers so browser frontends on another port/origin can call this API.", "gap": null}, {"n": 14, "code": "    return {", "note": "Returns result back to the caller: `return {`.", "gap": null}, {"n": 15, "code": "        \"Access-Control-Allow-Origin\": os.getenv(\"CORS_ALLOW_ORIGIN\", \"*\"),", "note": "Reads `CORS_ALLOW_ORIGIN` env var (defaults to `*`, meaning any origin).", "gap": null}, {"n": 16, "code": "        \"Access-Control-Allow-Methods\": \"GET, POST, PUT, PATCH, DELETE, OPTIONS\",", "note": "Tells browsers which HTTP methods are permitted.", "gap": null}, {"n": 17, "code": "        \"Access-Control-Allow-Headers\": \"Content-Type, Authorization\",", "note": "Tells browsers that `Content-Type` and `Authorization` (Bearer token) headers are allowed.", "gap": null}, {"n": 18, "code": "    }", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 19, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 20, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 21, "code": "class ExpenseRequestHandler(BaseHTTPRequestHandler):", "note": "Defines our request handler class inheriting all HTTP parsing/writing machinery from `BaseHTTPRequestHandler`.", "gap": null}, {"n": 22, "code": "    protocol_version = \"HTTP/1.1\"", "note": "Class attribute `protocol_version = \"HTTP/1.1\"` switches responses to HTTP/1.1 (which requires `Content-Length`).", "gap": null}, {"n": 23, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 24, "code": "    def _send_json(self, status_code: int, payload: object) -> None:", "note": "Helper `_send_json` serializes a Python object and writes a full HTTP JSON response.", "gap": null}, {"n": 25, "code": "        body = json.dumps(payload).encode(\"utf-8\")", "note": "GAP #6: `json.dumps(payload)` crashes with `TypeError` if `payload` contains PostgreSQL `Decimal`, `date`, or `datetime` objects.", "gap": "6"}, {"n": 26, "code": "        self.send_response(status_code)", "note": "Writes HTTP status line (e.g. `HTTP/1.1 200 OK` or `201 Created`).", "gap": null}, {"n": 27, "code": "        self.send_header(\"Content-Type\", \"application/json; charset=utf-8\")", "note": "Sets `Content-Type: application/json; charset=utf-8` header.", "gap": null}, {"n": 28, "code": "        self.send_header(\"Content-Length\", str(len(body)))", "note": "Sets `Content-Length` to exact byte length of the UTF-8 JSON body.", "gap": null}, {"n": 29, "code": "        for key, value in _cors_headers().items():", "note": "Loops over every key/value from `_cors_headers()`.", "gap": null}, {"n": 30, "code": "            self.send_header(key, value)", "note": "Appends each CORS header to the outgoing HTTP response.", "gap": null}, {"n": 31, "code": "        self.end_headers()", "note": "Writes the blank line separating HTTP headers from the HTTP body.", "gap": null}, {"n": 32, "code": "        self.wfile.write(body)", "note": "Writes the raw JSON bytes to `self.wfile` (the TCP socket output stream).", "gap": null}, {"n": 33, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 34, "code": "    def _read_json_body(self) -> tuple[bool, object]:", "note": "Helper `_read_json_body` reads and parses the incoming JSON request body, returning `(ok_bool, dict_or_error)`.", "gap": null}, {"n": 35, "code": "        length_header = self.headers.get(\"Content-Length\")", "note": "Reads `Content-Length` header from `self.headers` (case-insensitive `HTTPMessage`).", "gap": null}, {"n": 36, "code": "        if not length_header:", "note": "If no `Content-Length` header was sent (common for `GET` or `DELETE`)...", "gap": null}, {"n": 37, "code": "            return True, {}", "note": "...return `(True, {})` (an empty dict).", "gap": null}, {"n": 38, "code": "        try:", "note": "Executes: `try:`", "gap": null}, {"n": 39, "code": "            length = int(length_header)", "note": "Convert `Content-Length` string to integer byte count.", "gap": null}, {"n": 40, "code": "        except ValueError:", "note": "Exception handler branch catching `except ValueError:`.", "gap": null}, {"n": 41, "code": "            return False, {\"error\": \"Invalid Content-Length\"}", "note": "If `Content-Length` isn't a valid integer, return `(False, {\"error\": \"Invalid Content-Length\"})` -> triggers `400`.", "gap": null}, {"n": 42, "code": "        if length == 0:", "note": "If `Content-Length: 0`, return `(True, {})` without reading `self.rfile`.", "gap": null}, {"n": 43, "code": "            return True, {}", "note": "Returns result back to the caller: `return True, {}`.", "gap": null}, {"n": 44, "code": "        raw = self.rfile.read(length)", "note": "Reads exactly `length` bytes from `self.rfile` (the incoming socket stream).", "gap": null}, {"n": 45, "code": "        try:", "note": "Executes: `try:`", "gap": null}, {"n": 46, "code": "            return True, json.loads(raw.decode(\"utf-8\"))", "note": "Decodes UTF-8 bytes and parses JSON into Python objects.", "gap": null}, {"n": 47, "code": "        except (UnicodeDecodeError, json.JSONDecodeError):", "note": "Catches invalid UTF-8 bytes or broken JSON syntax.", "gap": null}, {"n": 48, "code": "            return False, {\"error\": \"Invalid JSON body\"}", "note": "Returns `(False, {\"error\": \"Invalid JSON body\"})` -> triggers `400`.", "gap": null}, {"n": 49, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 50, "code": "    def _extract_user_id(self) -> tuple[bool, int | str | None, str | None]:", "note": "Helper `_extract_user_id` inspects `Authorization: Bearer <token>` on incoming requests.", "gap": null}, {"n": 51, "code": "        auth_header = self.headers.get(\"Authorization\", \"\")", "note": "Fetches `Authorization` header (or empty string if absent).", "gap": null}, {"n": 52, "code": "        if not auth_header:", "note": "If no `Authorization` header is present (e.g., `/auth/register`, `/auth/login`)...", "gap": null}, {"n": 53, "code": "            return True, None, None", "note": "...allow it to pass through with `user_id=None` so public routes still work.", "gap": null}, {"n": 54, "code": "        parts = auth_header.split(\" \", 1)", "note": "Splits `\"Bearer <token>\"` once on space into `[\"Bearer\", \"<token>\"]`.", "gap": null}, {"n": 55, "code": "        if len(parts) != 2 or parts[0].lower() != \"bearer\" or not parts[1].strip():", "note": "Validates there are 2 parts, first part is `bearer` (case-insensitive), and token isn't blank.", "gap": null}, {"n": 56, "code": "            return False, None, \"Invalid Authorization header format\"", "note": "Returns `(False, None, \"Invalid Authorization header format\")` -> `_dispatch` sends `401`.", "gap": null}, {"n": 57, "code": "        token = parts[1].strip()", "note": "Executes: `token = parts[1].strip()`", "gap": null}, {"n": 58, "code": "        try:", "note": "Executes: `try:`", "gap": null}, {"n": 59, "code": "            # TODO: Adjust to match what your decode helper returns (e.g., payload dict or user_id)", "note": "Executes: `# TODO: Adjust to match what your decode helper returns (e.g., payload dict or user_id)`", "gap": null}, {"n": 60, "code": "            decoded = decode_token(token)", "note": "GAP #1: Calls `decode_token(token)` (should be `jwt_verify(token)`).", "gap": "1"}, {"n": 61, "code": "            if isinstance(decoded, dict):", "note": "Executes: `if isinstance(decoded, dict):`", "gap": null}, {"n": 62, "code": "                user_id = decoded.get(\"user_id\") or decoded.get(\"sub\")", "note": "Reads `user_id` or `sub` from decoded JWT payload dict.", "gap": null}, {"n": 63, "code": "            else:", "note": "Executes: `else:`", "gap": null}, {"n": 64, "code": "                user_id = decoded", "note": "Executes: `user_id = decoded`", "gap": null}, {"n": 65, "code": "            if user_id is None:", "note": "Executes: `if user_id is None:`", "gap": null}, {"n": 66, "code": "                return False, None, \"Invalid or expired token\"", "note": "Returns result back to the caller: `return False, None, \"Invalid or expired token\"`.", "gap": null}, {"n": 67, "code": "            return True, user_id, None", "note": "Returns result back to the caller: `return True, user_id, None`.", "gap": null}, {"n": 68, "code": "        except Exception:", "note": "Any token decode failure returns `(False, None, \"Invalid or expired token\")` -> `401`.", "gap": null}, {"n": 69, "code": "            return False, None, \"Invalid or expired token\"", "note": "Returns result back to the caller: `return False, None, \"Invalid or expired token\"`.", "gap": null}, {"n": 70, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 71, "code": "    def _dispatch(self, method: str) -> None:", "note": "`_dispatch` is the central pipeline run for `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.", "gap": null}, {"n": 72, "code": "        parsed = urlparse(self.path)", "note": "`urlparse(self.path)` separates path (`/expenses/5`) from query string (`?a=1`).", "gap": null}, {"n": 73, "code": "        path = parsed.path", "note": "Executes: `path = parsed.path`", "gap": null}, {"n": 74, "code": "        query = {k: v[0] if len(v) == 1 else v for k, v in parse_qs(parsed.query).items()}", "note": "Parses query string into a clean dictionary.", "gap": null}, {"n": 75, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 76, "code": "        ok_body, body_or_err = self._read_json_body()", "note": "Parses incoming JSON body.", "gap": null}, {"n": 77, "code": "        if not ok_body:", "note": "Executes: `if not ok_body:`", "gap": null}, {"n": 78, "code": "            self._send_json(400, body_or_err)", "note": "If JSON or `Content-Length` was invalid -> immediately send `400 Bad Request` and return.", "gap": null}, {"n": 79, "code": "            return", "note": "Executes: `return`", "gap": null}, {"n": 80, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 81, "code": "        ok_auth, user_id, auth_err = self._extract_user_id()", "note": "Checks `Authorization` header if provided.", "gap": null}, {"n": 82, "code": "        if not ok_auth:", "note": "Executes: `if not ok_auth:`", "gap": null}, {"n": 83, "code": "            self._send_json(401, {\"error\": auth_err})", "note": "If Authorization header was malformed or token invalid -> immediately send `401 Unauthorized` and return.", "gap": null}, {"n": 84, "code": "            return", "note": "Executes: `return`", "gap": null}, {"n": 85, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 86, "code": "        try:", "note": "Executes: `try:`", "gap": null}, {"n": 87, "code": "            # TODO: Match your router's expected arguments and return value: (status_code, response_dict)", "note": "Executes: `# TODO: Match your router's expected arguments and return value: (status_code, response_dict)`", "gap": null}, {"n": 88, "code": "            status_code, response_data = handle_request(", "note": "GAP #1: Calls `handle_request(method=..., path=..., query=..., body=..., user_id=..., headers=...)`, whereas `src/router.py` defines `route_request(method, path, headers=None, body=None)`.", "gap": "1"}, {"n": 89, "code": "                method=method,", "note": "Executes: `method=method,`", "gap": null}, {"n": 90, "code": "                path=path,", "note": "Executes: `path=path,`", "gap": null}, {"n": 91, "code": "                query=query,", "note": "Executes: `query=query,`", "gap": null}, {"n": 92, "code": "                body=body_or_err,", "note": "Executes: `body=body_or_err,`", "gap": null}, {"n": 93, "code": "                user_id=user_id,", "note": "Executes: `user_id=user_id,`", "gap": null}, {"n": 94, "code": "                headers=dict(self.headers),", "note": "Executes: `headers=dict(self.headers),`", "gap": null}, {"n": 95, "code": "            )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 96, "code": "            self._send_json(status_code, response_data)", "note": "Sends `(status_code, response_data)` returned by the router back to the client as JSON.", "gap": null}, {"n": 97, "code": "        except ValueError as exc:", "note": "Catches any uncaught `ValueError` -> sends `400 Bad Request`.", "gap": null}, {"n": 98, "code": "            self._send_json(400, {\"error\": str(exc)})", "note": "Executes: `self._send_json(400, {\"error\": str(exc)})`", "gap": null}, {"n": 99, "code": "        except PermissionError as exc:", "note": "Catches any uncaught `PermissionError` -> sends `403 Forbidden`.", "gap": null}, {"n": 100, "code": "            self._send_json(403, {\"error\": str(exc)})", "note": "Executes: `self._send_json(403, {\"error\": str(exc)})`", "gap": null}, {"n": 101, "code": "        except Exception as exc:", "note": "Catches any unexpected crash (DB down, `TypeError`, SQL violation) -> sends `500 Internal server error`.", "gap": null}, {"n": 102, "code": "            self._send_json(500, {\"error\": f\"Internal server error: {exc}\"})", "note": "Executes: `self._send_json(500, {\"error\": f\"Internal server error: {exc}\"})`", "gap": null}, {"n": 103, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 104, "code": "    def do_OPTIONS(self) -> None:", "note": "`do_OPTIONS` answers browser CORS preflight checks with `204 No Content` + CORS headers.", "gap": null}, {"n": 105, "code": "        self.send_response(204)", "note": "Executes: `self.send_response(204)`", "gap": null}, {"n": 106, "code": "        self.send_header(\"Content-Length\", \"0\")", "note": "Executes: `self.send_header(\"Content-Length\", \"0\")`", "gap": null}, {"n": 107, "code": "        for key, value in _cors_headers().items():", "note": "Executes: `for key, value in _cors_headers().items():`", "gap": null}, {"n": 108, "code": "            self.send_header(key, value)", "note": "Executes: `self.send_header(key, value)`", "gap": null}, {"n": 109, "code": "        self.end_headers()", "note": "Executes: `self.end_headers()`", "gap": null}, {"n": 110, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 111, "code": "    def do_GET(self) -> None:", "note": "Maps HTTP `GET` to `_dispatch(\"GET\")`.", "gap": null}, {"n": 112, "code": "        self._dispatch(\"GET\")", "note": "Executes: `self._dispatch(\"GET\")`", "gap": null}, {"n": 113, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 114, "code": "    def do_POST(self) -> None:", "note": "Maps HTTP `POST` to `_dispatch(\"POST\")`.", "gap": null}, {"n": 115, "code": "        self._dispatch(\"POST\")", "note": "Executes: `self._dispatch(\"POST\")`", "gap": null}, {"n": 116, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 117, "code": "    def do_PUT(self) -> None:", "note": "Maps HTTP `PUT` to `_dispatch(\"PUT\")`.", "gap": null}, {"n": 118, "code": "        self._dispatch(\"PUT\")", "note": "Executes: `self._dispatch(\"PUT\")`", "gap": null}, {"n": 119, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 120, "code": "    def do_PATCH(self) -> None:", "note": "Maps HTTP `PATCH` to `_dispatch(\"PATCH\")`.", "gap": null}, {"n": 121, "code": "        self._dispatch(\"PATCH\")", "note": "Executes: `self._dispatch(\"PATCH\")`", "gap": null}, {"n": 122, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 123, "code": "    def do_DELETE(self) -> None:", "note": "Maps HTTP `DELETE` to `_dispatch(\"DELETE\")`.", "gap": null}, {"n": 124, "code": "        self._dispatch(\"DELETE\")", "note": "Executes: `self._dispatch(\"DELETE\")`", "gap": null}, {"n": 125, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 126, "code": "    def log_message(self, format: str, *args: object) -> None:", "note": "Overrides default HTTP log format to print `[server] <ip> - <request>`.", "gap": null}, {"n": 127, "code": "        print(f\"[server] {self.address_string()} - {format % args}\")", "note": "Executes: `print(f\"[server] {self.address_string()} - {format % args}\")`", "gap": null}, {"n": 128, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 129, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 130, "code": "def main() -> None:", "note": "`main()` boots the HTTP server.", "gap": null}, {"n": 131, "code": "    host = os.getenv(\"HOST\", \"127.0.0.1\")", "note": "Reads `HOST` from env (default `127.0.0.1`).", "gap": null}, {"n": 132, "code": "    port = int(os.getenv(\"PORT\", \"8000\"))", "note": "Reads `PORT` from env (default `8000`).", "gap": null}, {"n": 133, "code": "    server = ThreadingHTTPServer((host, port), ExpenseRequestHandler)", "note": "Creates multi-threaded `ThreadingHTTPServer` bound to `(host, port)` using `ExpenseRequestHandler`.", "gap": null}, {"n": 134, "code": "    print(f\"Listening on http://{host}:{port}\")", "note": "Executes: `print(f\"Listening on http://{host}:{port}\")`", "gap": null}, {"n": 135, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 136, "code": "        server.serve_forever()", "note": "`serve_forever()` enters the blocking accept loop handling incoming connections.", "gap": null}, {"n": 137, "code": "    except KeyboardInterrupt:", "note": "Gracefully catches `Ctrl+C` (`KeyboardInterrupt`).", "gap": null}, {"n": 138, "code": "        print(\"\\nShutting down server...\")", "note": "Executes: `print(\"\\nShutting down server...\")`", "gap": null}, {"n": 139, "code": "    finally:", "note": "Executes: `finally:`", "gap": null}, {"n": 140, "code": "        server.server_close()", "note": "`server.server_close()` releases the listening TCP port cleanly on exit.", "gap": null}, {"n": 141, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 142, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 143, "code": "if __name__ == \"__main__\":", "note": "Executes: `if __name__ == \"__main__\":`", "gap": null}, {"n": 144, "code": "    main()", "note": "Executes: `main()`", "gap": null}]}, {"name": "src/router.py", "layer": "Router", "purpose": "Matches (HTTP method, URL path) to handlers, parses /expenses/<id>, returns 400/404/405.", "lines": [{"n": 1, "code": "from src.handlers.auth_handler import handle_login, handle_register", "note": "Imports `handle_login` and `handle_register` from `src/handlers/auth_handler.py`.", "gap": null}, {"n": 2, "code": "from src.handlers.expense_handler import (", "note": "Imports all 5 expense handlers from `src/handlers/expense_handler.py`.", "gap": null}, {"n": 3, "code": "    handle_create_expense,", "note": "Executes: `handle_create_expense,`", "gap": null}, {"n": 4, "code": "    handle_delete_expense,", "note": "Executes: `handle_delete_expense,`", "gap": null}, {"n": 5, "code": "    handle_get_expense,", "note": "Executes: `handle_get_expense,`", "gap": null}, {"n": 6, "code": "    handle_list_expenses,", "note": "Executes: `handle_list_expenses,`", "gap": null}, {"n": 7, "code": "    handle_update_expense,", "note": "Executes: `handle_update_expense,`", "gap": null}, {"n": 8, "code": ")", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 9, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 10, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 11, "code": "def route_request(", "note": "Defines `route_request(method, path, headers=None, body=None) -> tuple[int, dict]`.", "gap": null}, {"n": 12, "code": "    method: str,", "note": "Executes: `method: str,`", "gap": null}, {"n": 13, "code": "    path: str,", "note": "Executes: `path: str,`", "gap": null}, {"n": 14, "code": "    headers: dict | None = None,", "note": "Executes: `headers: dict | None = None,`", "gap": null}, {"n": 15, "code": "    body: dict | None = None,", "note": "Executes: `body: dict | None = None,`", "gap": null}, {"n": 16, "code": ") -> tuple[int, dict]:", "note": "Executes: `) -> tuple[int, dict]:`", "gap": null}, {"n": 17, "code": "    clean_method = method.upper()", "note": "Normalizes HTTP method to uppercase (e.g., `'post'` -> `'POST'`).", "gap": null}, {"n": 18, "code": "    clean_path = path.split(\"?\", 1)[0].rstrip(\"/\") or \"/\"", "note": "Strips query string (`?foo=bar`) and trailing slash (`/expenses/` -> `/expenses`), keeping `'/'` if empty.", "gap": null}, {"n": 19, "code": "    req_headers = headers or {}", "note": "Defaults `headers` to `{}` if `None` was passed.", "gap": null}, {"n": 20, "code": "    req_body = body or {}", "note": "Defaults `body` to `{}` if `None` was passed.", "gap": null}, {"n": 21, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 22, "code": "    if clean_method == \"POST\" and clean_path == \"/auth/register\":", "note": "Matches `POST /auth/register` (note: `/auth/register`, NOT `/register`).", "gap": null}, {"n": 23, "code": "        return handle_register(req_body)", "note": "Calls `handle_register(req_body)` and returns its `(status, dict)` tuple.", "gap": null}, {"n": 24, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 25, "code": "    if clean_method == \"POST\" and clean_path == \"/auth/login\":", "note": "Matches `POST /auth/login`.", "gap": null}, {"n": 26, "code": "        return handle_login(req_body)", "note": "Calls `handle_login(req_body)`.", "gap": null}, {"n": 27, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 28, "code": "    if clean_path == \"/expenses\":", "note": "Matches exact collection route `/expenses`.", "gap": null}, {"n": 29, "code": "        if clean_method == \"GET\":", "note": "`GET /expenses` -> lists all expenses for the logged-in user.", "gap": null}, {"n": 30, "code": "            return handle_list_expenses(req_headers)", "note": "Returns result back to the caller: `return handle_list_expenses(req_headers)`.", "gap": null}, {"n": 31, "code": "        if clean_method == \"POST\":", "note": "`POST /expenses` -> creates a new expense for the logged-in user.", "gap": null}, {"n": 32, "code": "            return handle_create_expense(req_headers, req_body)", "note": "Returns result back to the caller: `return handle_create_expense(req_headers, req_body)`.", "gap": null}, {"n": 33, "code": "        return 405, {\"error\": \"Method not allowed\"}", "note": "Any other HTTP method on `/expenses` (like `DELETE /expenses`) returns `405 Method not allowed`.", "gap": null}, {"n": 34, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 35, "code": "    if clean_path.startswith(\"/expenses/\"):", "note": "Matches item routes starting with `/expenses/` (e.g., `/expenses/10`).", "gap": null}, {"n": 36, "code": "        parts = clean_path.strip(\"/\").split(\"/\")", "note": "Splits `/expenses/10` into `['expenses', '10']`.", "gap": null}, {"n": 37, "code": "        if len(parts) == 2 and parts[0] == \"expenses\":", "note": "Ensures there are exactly 2 path segments (`/expenses/10/extra` falls through to `404`).", "gap": null}, {"n": 38, "code": "            try:", "note": "Executes: `try:`", "gap": null}, {"n": 39, "code": "                expense_id = int(parts[1])", "note": "Parses the `<id>` segment as an integer.", "gap": null}, {"n": 40, "code": "            except ValueError:", "note": "If `<id>` isn't an integer (like `/expenses/abc`)...", "gap": null}, {"n": 41, "code": "                return 400, {\"error\": \"Expense ID must be an integer\"}", "note": "...returns `400` `{\"error\": \"Expense ID must be an integer\"}`.", "gap": null}, {"n": 42, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 43, "code": "            if clean_method == \"GET\":", "note": "`GET /expenses/<id>` -> `handle_get_expense(req_headers, expense_id)`.", "gap": null}, {"n": 44, "code": "                return handle_get_expense(req_headers, expense_id)", "note": "Returns result back to the caller: `return handle_get_expense(req_headers, expense_id)`.", "gap": null}, {"n": 45, "code": "            if clean_method == \"PUT\" or clean_method == \"PATCH\":", "note": "`PUT` or `PATCH /expenses/<id>` -> `handle_update_expense(req_headers, expense_id, req_body)`.", "gap": null}, {"n": 46, "code": "                return handle_update_expense(req_headers, expense_id, req_body)", "note": "Returns result back to the caller: `return handle_update_expense(req_headers, expense_id, req_body)`.", "gap": null}, {"n": 47, "code": "            if clean_method == \"DELETE\":", "note": "`DELETE /expenses/<id>` -> `handle_delete_expense(req_headers, expense_id)`.", "gap": null}, {"n": 48, "code": "                return handle_delete_expense(req_headers, expense_id)", "note": "Returns result back to the caller: `return handle_delete_expense(req_headers, expense_id)`.", "gap": null}, {"n": 49, "code": "            return 405, {\"error\": \"Method not allowed\"}", "note": "Unsupported method on `/expenses/<id>` (like `POST /expenses/10`) -> `405 Method not allowed`.", "gap": null}, {"n": 50, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 51, "code": "    return 404, {\"error\": \"Route not found\"}", "note": "Fallback for any unknown URL path -> `404 Route not found`.", "gap": null}]}, {"name": "src/handlers/auth_handler.py", "layer": "Handler (Auth)", "purpose": "Adapts JSON payload for /auth/register (201/400) and /auth/login (200/401).", "lines": [{"n": 1, "code": "from src.services.auth_service import login_user, register_user", "note": "Imports `login_user` and `register_user` from `src/services/auth_service.py`.", "gap": null}, {"n": 2, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 3, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 4, "code": "def handle_register(payload: dict) -> tuple[int, dict]:", "note": "Defines `handle_register(payload: dict) -> tuple[int, dict]`.", "gap": null}, {"n": 5, "code": "    if not isinstance(payload, dict):", "note": "Guards against non-dict JSON bodies (e.g. JSON array `[]` or string `\"hi\"`).", "gap": null}, {"n": 6, "code": "        return 400, {\"error\": \"Invalid JSON body\"}", "note": "Returns `400 Invalid JSON body`.", "gap": null}, {"n": 7, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 8, "code": "    email = payload.get(\"email\", \"\")", "note": "Extracts `email` from JSON dict (defaults to `\"\"`).", "gap": null}, {"n": 9, "code": "    password = payload.get(\"password\", \"\")", "note": "Extracts `password` from JSON dict (defaults to `\"\"`).", "gap": null}, {"n": 10, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 11, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 12, "code": "        user = register_user(email=email, password=password)", "note": "Calls `register_user(email=email, password=password)` in the service layer.", "gap": null}, {"n": 13, "code": "    except ValueError as exc:", "note": "Catches validation or duplicate-email `ValueError` raised by `register_user`.", "gap": null}, {"n": 14, "code": "        return 400, {\"error\": str(exc)}", "note": "Maps it to HTTP `400 Bad Request`.", "gap": null}, {"n": 15, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 16, "code": "    user_id, clean_email, _, created_at = user if isinstance(user, (tuple, list)) else (", "note": "GAP #3: Expects a 4-item tuple `(user_id, clean_email, _, created_at)`, but `user_repo.create_user` returns a 3-item tuple `(id, email, created_at)` -> raises `ValueError: not enough values to unpack`!", "gap": "3"}, {"n": 17, "code": "        user.get(\"id\"),", "note": "Executes: `user.get(\"id\"),`", "gap": null}, {"n": 18, "code": "        user.get(\"email\"),", "note": "Executes: `user.get(\"email\"),`", "gap": null}, {"n": 19, "code": "        None,", "note": "Executes: `None,`", "gap": null}, {"n": 20, "code": "        user.get(\"created_at\"),", "note": "Executes: `user.get(\"created_at\"),`", "gap": null}, {"n": 21, "code": "    )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 22, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 23, "code": "    return 201, {", "note": "Returns HTTP `201 Created` with `{\"user\": {\"id\": ..., \"email\": ..., \"created_at\": ...}}`.", "gap": null}, {"n": 24, "code": "        \"user\": {", "note": "Executes: `\"user\": {`", "gap": null}, {"n": 25, "code": "            \"id\": user_id,", "note": "Executes: `\"id\": user_id,`", "gap": null}, {"n": 26, "code": "            \"email\": clean_email,", "note": "Executes: `\"email\": clean_email,`", "gap": null}, {"n": 27, "code": "            \"created_at\": str(created_at) if created_at is not None else None,", "note": "Executes: `\"created_at\": str(created_at) if created_at is not None else None,`", "gap": null}, {"n": 28, "code": "        }", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 29, "code": "    }", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 30, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 31, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 32, "code": "def handle_login(payload: dict) -> tuple[int, dict]:", "note": "Defines `handle_login(payload: dict) -> tuple[int, dict]`.", "gap": null}, {"n": 33, "code": "    if not isinstance(payload, dict):", "note": "Rejects non-dict JSON bodies with `400`.", "gap": null}, {"n": 34, "code": "        return 400, {\"error\": \"Invalid JSON body\"}", "note": "Returns result back to the caller: `return 400, {\"error\": \"Invalid JSON body\"}`.", "gap": null}, {"n": 35, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 36, "code": "    email = payload.get(\"email\", \"\")", "note": "Executes: `email = payload.get(\"email\", \"\")`", "gap": null}, {"n": 37, "code": "    password = payload.get(\"password\", \"\")", "note": "Executes: `password = payload.get(\"password\", \"\")`", "gap": null}, {"n": 38, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 39, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 40, "code": "        result = login_user(email=email, password=password)", "note": "Calls `login_user(email=email, password=password)`.", "gap": null}, {"n": 41, "code": "    except ValueError as exc:", "note": "Catches `ValueError` (wrong email or password).", "gap": null}, {"n": 42, "code": "        return 401, {\"error\": str(exc)}", "note": "Returns HTTP `401 Unauthorized`.", "gap": null}, {"n": 43, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 44, "code": "    return 200, result", "note": "Returns `200 OK` with `{\"access_token\": ..., \"user_id\": ..., \"email\": ...}`.", "gap": null}]}, {"name": "src/handlers/expense_handler.py", "layer": "Handler (Expenses)", "purpose": "Extracts Bearer token, invokes expense_service, maps PermissionError->401 and ValueError->400/404.", "lines": [{"n": 1, "code": "from src.auth import jwt_decode  # Update name if your token decoder in src/auth.py has another name", "note": "GAP #2: Imports `jwt_decode` from `src.auth`, but `src/auth.py` defines `jwt_verify` (not `jwt_decode`) -> `ImportError`.", "gap": "2"}, {"n": 2, "code": "from src.services.expense_service import (", "note": "Imports module symbols needed by this file: `from src.services.expense_service import (`.", "gap": null}, {"n": 3, "code": "    create_user_expense,", "note": "Executes: `create_user_expense,`", "gap": null}, {"n": 4, "code": "    delete_user_expense,", "note": "Executes: `delete_user_expense,`", "gap": null}, {"n": 5, "code": "    get_user_expense,", "note": "Executes: `get_user_expense,`", "gap": null}, {"n": 6, "code": "    list_user_expenses,", "note": "Executes: `list_user_expenses,`", "gap": null}, {"n": 7, "code": "    update_user_expense,", "note": "Executes: `update_user_expense,`", "gap": null}, {"n": 8, "code": ")", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 9, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 10, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 11, "code": "def _extract_user_id(headers: dict) -> int:", "note": "Helper `_extract_user_id(headers: dict) -> int` authenticates every `/expenses*` call.", "gap": null}, {"n": 12, "code": "    auth_header = headers.get(\"Authorization\") or headers.get(\"authorization\") or \"\"", "note": "Reads `Authorization` or `authorization` header.", "gap": null}, {"n": 13, "code": "    if not auth_header.startswith(\"Bearer \"):", "note": "Requires header to start with `\"Bearer \"`.", "gap": null}, {"n": 14, "code": "        raise PermissionError(\"Missing or invalid Bearer token\")", "note": "Raises `PermissionError` -> mapped to `401 Unauthorized` by every handler below.", "gap": null}, {"n": 15, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 16, "code": "    token = auth_header.removeprefix(\"Bearer \").strip()", "note": "Strips `\"Bearer \"` prefix and whitespace to isolate the JWT string.", "gap": null}, {"n": 17, "code": "    if not token:", "note": "Executes: `if not token:`", "gap": null}, {"n": 18, "code": "        raise PermissionError(\"Missing token\")", "note": "Executes: `raise PermissionError(\"Missing token\")`", "gap": null}, {"n": 19, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 20, "code": "    payload = jwt_decode(token)", "note": "GAP #2: Calls `jwt_decode(token)` (should call `jwt_verify(token)` and convert `ValueError` into `PermissionError` so expired tokens return `401`, not `400`).", "gap": "2"}, {"n": 21, "code": "    user_id = payload.get(\"user_id\") if isinstance(payload, dict) else getattr(payload, \"user_id\", None)", "note": "GAP #2: Reads `payload.get(\"user_id\")`, whereas `jwt_create` stores `\"sub\": str(user_id)`!", "gap": "2"}, {"n": 22, "code": "    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:", "note": "Checks `user_id` is a positive `int` and NOT a `bool`.", "gap": null}, {"n": 23, "code": "        raise PermissionError(\"Invalid token payload\")", "note": "Executes: `raise PermissionError(\"Invalid token payload\")`", "gap": null}, {"n": 24, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 25, "code": "    return user_id", "note": "Returns result back to the caller: `return user_id`.", "gap": null}, {"n": 26, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 27, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 28, "code": "def handle_list_expenses(headers: dict) -> tuple[int, dict]:", "note": "`handle_list_expenses`: authenticates `user_id`, calls `list_user_expenses(user_id)`, returns `200 {\"expenses\": ...}`.", "gap": null}, {"n": 29, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 30, "code": "        user_id = _extract_user_id(headers)", "note": "Executes: `user_id = _extract_user_id(headers)`", "gap": null}, {"n": 31, "code": "        expenses = list_user_expenses(user_id)", "note": "Executes: `expenses = list_user_expenses(user_id)`", "gap": null}, {"n": 32, "code": "    except PermissionError as exc:", "note": "Exception handler branch catching `except PermissionError as exc:`.", "gap": null}, {"n": 33, "code": "        return 401, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return 401, {\"error\": str(exc)}`.", "gap": null}, {"n": 34, "code": "    except ValueError as exc:", "note": "Exception handler branch catching `except ValueError as exc:`.", "gap": null}, {"n": 35, "code": "        return 400, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return 400, {\"error\": str(exc)}`.", "gap": null}, {"n": 36, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 37, "code": "    return 200, {\"expenses\": expenses}", "note": "Returns result back to the caller: `return 200, {\"expenses\": expenses}`.", "gap": null}, {"n": 38, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 39, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 40, "code": "def handle_create_expense(headers: dict, payload: dict) -> tuple[int, dict]:", "note": "`handle_create_expense`: ensures `payload` is a `dict`, authenticates, calls `create_user_expense` (note: does not pass `expense_date` from `payload`), returns `201`.", "gap": null}, {"n": 41, "code": "    if not isinstance(payload, dict):", "note": "Executes: `if not isinstance(payload, dict):`", "gap": null}, {"n": 42, "code": "        return 400, {\"error\": \"Invalid JSON body\"}", "note": "Returns result back to the caller: `return 400, {\"error\": \"Invalid JSON body\"}`.", "gap": null}, {"n": 43, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 44, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 45, "code": "        user_id = _extract_user_id(headers)", "note": "Executes: `user_id = _extract_user_id(headers)`", "gap": null}, {"n": 46, "code": "        created = create_user_expense(", "note": "Executes: `created = create_user_expense(`", "gap": null}, {"n": 47, "code": "            user_id=user_id,", "note": "Executes: `user_id=user_id,`", "gap": null}, {"n": 48, "code": "            title=payload.get(\"title\", \"\"),", "note": "Executes: `title=payload.get(\"title\", \"\"),`", "gap": null}, {"n": 49, "code": "            amount=payload.get(\"amount\"),", "note": "Executes: `amount=payload.get(\"amount\"),`", "gap": null}, {"n": 50, "code": "            category=payload.get(\"category\", \"\"),", "note": "Executes: `category=payload.get(\"category\", \"\"),`", "gap": null}, {"n": 51, "code": "        )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 52, "code": "    except PermissionError as exc:", "note": "Exception handler branch catching `except PermissionError as exc:`.", "gap": null}, {"n": 53, "code": "        return 401, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return 401, {\"error\": str(exc)}`.", "gap": null}, {"n": 54, "code": "    except ValueError as exc:", "note": "Exception handler branch catching `except ValueError as exc:`.", "gap": null}, {"n": 55, "code": "        return 400, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return 400, {\"error\": str(exc)}`.", "gap": null}, {"n": 56, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 57, "code": "    return 201, {\"expense\": created}", "note": "Returns result back to the caller: `return 201, {\"expense\": created}`.", "gap": null}, {"n": 58, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 59, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 60, "code": "def handle_get_expense(headers: dict, expense_id: int) -> tuple[int, dict]:", "note": "`handle_get_expense`: calls `get_user_expense(user_id, expense_id)` -> `200` or `404`/`400`.", "gap": null}, {"n": 61, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 62, "code": "        user_id = _extract_user_id(headers)", "note": "Executes: `user_id = _extract_user_id(headers)`", "gap": null}, {"n": 63, "code": "        expense = get_user_expense(user_id=user_id, expense_id=expense_id)", "note": "Executes: `expense = get_user_expense(user_id=user_id, expense_id=expense_id)`", "gap": null}, {"n": 64, "code": "    except PermissionError as exc:", "note": "Exception handler branch catching `except PermissionError as exc:`.", "gap": null}, {"n": 65, "code": "        return 401, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return 401, {\"error\": str(exc)}`.", "gap": null}, {"n": 66, "code": "    except ValueError as exc:", "note": "Exception handler branch catching `except ValueError as exc:`.", "gap": null}, {"n": 67, "code": "        status = 404 if \"not found\" in str(exc).lower() else 400", "note": "Clever mapping: if `ValueError` text contains `'not found'`, returns `404`; otherwise `400`.", "gap": null}, {"n": 68, "code": "        return status, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return status, {\"error\": str(exc)}`.", "gap": null}, {"n": 69, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 70, "code": "    return 200, {\"expense\": expense}", "note": "Returns result back to the caller: `return 200, {\"expense\": expense}`.", "gap": null}, {"n": 71, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 72, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 73, "code": "def handle_update_expense(headers: dict, expense_id: int, payload: dict) -> tuple[int, dict]:", "note": "`handle_update_expense`: authenticates, calls `update_user_expense` (note: omits `expense_date`), returns `200` or `404`/`400`.", "gap": null}, {"n": 74, "code": "    if not isinstance(payload, dict):", "note": "Executes: `if not isinstance(payload, dict):`", "gap": null}, {"n": 75, "code": "        return 400, {\"error\": \"Invalid JSON body\"}", "note": "Returns result back to the caller: `return 400, {\"error\": \"Invalid JSON body\"}`.", "gap": null}, {"n": 76, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 77, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 78, "code": "        user_id = _extract_user_id(headers)", "note": "Executes: `user_id = _extract_user_id(headers)`", "gap": null}, {"n": 79, "code": "        updated = update_user_expense(", "note": "Executes: `updated = update_user_expense(`", "gap": null}, {"n": 80, "code": "            user_id=user_id,", "note": "Executes: `user_id=user_id,`", "gap": null}, {"n": 81, "code": "            expense_id=expense_id,", "note": "Executes: `expense_id=expense_id,`", "gap": null}, {"n": 82, "code": "            title=payload.get(\"title\", \"\"),", "note": "Executes: `title=payload.get(\"title\", \"\"),`", "gap": null}, {"n": 83, "code": "            amount=payload.get(\"amount\"),", "note": "Executes: `amount=payload.get(\"amount\"),`", "gap": null}, {"n": 84, "code": "            category=payload.get(\"category\", \"\"),", "note": "Executes: `category=payload.get(\"category\", \"\"),`", "gap": null}, {"n": 85, "code": "        )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 86, "code": "    except PermissionError as exc:", "note": "Exception handler branch catching `except PermissionError as exc:`.", "gap": null}, {"n": 87, "code": "        return 401, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return 401, {\"error\": str(exc)}`.", "gap": null}, {"n": 88, "code": "    except ValueError as exc:", "note": "Exception handler branch catching `except ValueError as exc:`.", "gap": null}, {"n": 89, "code": "        status = 404 if \"not found\" in str(exc).lower() else 400", "note": "Executes: `status = 404 if \"not found\" in str(exc).lower() else 400`", "gap": null}, {"n": 90, "code": "        return status, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return status, {\"error\": str(exc)}`.", "gap": null}, {"n": 91, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 92, "code": "    return 200, {\"expense\": updated}", "note": "Returns result back to the caller: `return 200, {\"expense\": updated}`.", "gap": null}, {"n": 93, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 94, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 95, "code": "def handle_delete_expense(headers: dict, expense_id: int) -> tuple[int, dict]:", "note": "`handle_delete_expense`: authenticates, calls `delete_user_expense`, returns `200 {\"deleted\": True}` or `404`/`400`.", "gap": null}, {"n": 96, "code": "    try:", "note": "Executes: `try:`", "gap": null}, {"n": 97, "code": "        user_id = _extract_user_id(headers)", "note": "Executes: `user_id = _extract_user_id(headers)`", "gap": null}, {"n": 98, "code": "        delete_user_expense(user_id=user_id, expense_id=expense_id)", "note": "Executes: `delete_user_expense(user_id=user_id, expense_id=expense_id)`", "gap": null}, {"n": 99, "code": "    except PermissionError as exc:", "note": "Exception handler branch catching `except PermissionError as exc:`.", "gap": null}, {"n": 100, "code": "        return 401, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return 401, {\"error\": str(exc)}`.", "gap": null}, {"n": 101, "code": "    except ValueError as exc:", "note": "Exception handler branch catching `except ValueError as exc:`.", "gap": null}, {"n": 102, "code": "        status = 404 if \"not found\" in str(exc).lower() else 400", "note": "Executes: `status = 404 if \"not found\" in str(exc).lower() else 400`", "gap": null}, {"n": 103, "code": "        return status, {\"error\": str(exc)}", "note": "Returns result back to the caller: `return status, {\"error\": str(exc)}`.", "gap": null}, {"n": 104, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 105, "code": "    return 200, {\"deleted\": True}", "note": "Returns result back to the caller: `return 200, {\"deleted\": True}`.", "gap": null}]}, {"name": "src/services/auth_service.py", "layer": "Service (Auth)", "purpose": "Normalizes email, enforces password >= 6 chars, checks duplicate accounts, verifies bcrypt, mints JWT.", "lines": [{"n": 1, "code": "from src.auth import hash_passwd, jwt_create, verify_passwd", "note": "Imports `hash_passwd`, `jwt_create`, and `verify_passwd` from `src/auth.py`.", "gap": null}, {"n": 2, "code": "from src.repositories.user_repo import create_user, get_user_by_email", "note": "Imports `create_user` and `get_user_by_email` from `src/repositories/user_repo.py`.", "gap": null}, {"n": 3, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 4, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 5, "code": "def register_user(email: str, password: str):", "note": "Defines `register_user(email: str, password: str)`.", "gap": null}, {"n": 6, "code": "    clean_email = email.strip().lower()", "note": "Trims whitespace and lowercases email so `Ali@Example.com` and `ali@example.com` map to the same account.", "gap": null}, {"n": 7, "code": "    if not clean_email or \"@\" not in clean_email:", "note": "Checks email isn't empty and contains `@`.", "gap": null}, {"n": 8, "code": "        raise ValueError(\"Invalid email\")", "note": "Executes: `raise ValueError(\"Invalid email\")`", "gap": null}, {"n": 9, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 10, "code": "    local_part, _, domain_part = clean_email.partition(\"@\")", "note": "Splits email into `local_part` (`ali`) and `domain_part` (`example.com`).", "gap": null}, {"n": 11, "code": "    if not local_part or \".\" not in domain_part:", "note": "Ensures non-empty local part and at least one `.` in domain.", "gap": null}, {"n": 12, "code": "        raise ValueError(\"Invalid email\")", "note": "Executes: `raise ValueError(\"Invalid email\")`", "gap": null}, {"n": 13, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 14, "code": "    if not password or len(password) < 6:", "note": "Enforces minimum password length of 6 characters.", "gap": null}, {"n": 15, "code": "        raise ValueError(\"Password must be at least 6 characters\")", "note": "Executes: `raise ValueError(\"Password must be at least 6 characters\")`", "gap": null}, {"n": 16, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 17, "code": "    existing_user = get_user_by_email(clean_email)", "note": "Queries PostgreSQL via `get_user_by_email(clean_email)` to see if email is already taken.", "gap": null}, {"n": 18, "code": "    if existing_user is not None:", "note": "If a user row already exists, raises `ValueError(\"Email already registered\")`.", "gap": null}, {"n": 19, "code": "        raise ValueError(\"Email already registered\")", "note": "Executes: `raise ValueError(\"Email already registered\")`", "gap": null}, {"n": 20, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 21, "code": "    passwd_hash = hash_passwd(password)", "note": "Hashes the password using `bcrypt` (`hash_passwd`).", "gap": null}, {"n": 22, "code": "    created_user = create_user(clean_email, passwd_hash)", "note": "Inserts the new user into PostgreSQL and returns `(id, email, created_at)`.", "gap": null}, {"n": 23, "code": "    return created_user", "note": "Returns result back to the caller: `return created_user`.", "gap": null}, {"n": 24, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 25, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 26, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 27, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 28, "code": "def login_user(email: str, password: str):", "note": "Defines `login_user(email: str, password: str)`.", "gap": null}, {"n": 29, "code": "    clean_email = email.strip().lower()", "note": "Executes: `clean_email = email.strip().lower()`", "gap": null}, {"n": 30, "code": "    if not clean_email or not password:", "note": "Rejects empty email or password with generic `Invalid email or password`.", "gap": null}, {"n": 31, "code": "        raise ValueError(\"Invalid email or password\")", "note": "Executes: `raise ValueError(\"Invalid email or password\")`", "gap": null}, {"n": 32, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 33, "code": "    user = get_user_by_email(clean_email)", "note": "Looks up user row `(id, email, password_hash, created_at)` by normalized email.", "gap": null}, {"n": 34, "code": "    if user is None:", "note": "If not found, raises the SAME `Invalid email or password` error (prevents account enumeration).", "gap": null}, {"n": 35, "code": "        raise ValueError(\"Invalid email or password\")", "note": "Executes: `raise ValueError(\"Invalid email or password\")`", "gap": null}, {"n": 36, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 37, "code": "    user_id, _, stored_hash, _ = user", "note": "Unpacks the 4-tuple returned by `user_repo.get_user_by_email`.", "gap": null}, {"n": 38, "code": "    if not verify_passwd(password, stored_hash):", "note": "Verifies plaintext password against `stored_hash` via `bcrypt.checkpw`.", "gap": null}, {"n": 39, "code": "        raise ValueError(\"Invalid email or password\")", "note": "Executes: `raise ValueError(\"Invalid email or password\")`", "gap": null}, {"n": 40, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 41, "code": "    token = jwt_create(user_id)", "note": "Mints a signed 30-minute HS256 JWT containing `sub=str(user_id)`.", "gap": null}, {"n": 42, "code": "    return {\"access_token\": token, \"user_id\": user_id, \"email\": clean_email}", "note": "Returns dict containing `access_token`, `user_id`, and `email`.", "gap": null}]}, {"name": "src/services/expense_service.py", "layer": "Service (Expenses)", "purpose": "Validates user_id, expense_id, title, amount (>0, non-bool), category, and converts missing rows to ValueError.", "lines": [{"n": 1, "code": "from src.repositories.expenses_repo import (", "note": "Imports all 5 CRUD functions from `src/repositories/expenses_repo.py`.", "gap": null}, {"n": 2, "code": "    create_expense,", "note": "Executes: `create_expense,`", "gap": null}, {"n": 3, "code": "    delete_expense,", "note": "Executes: `delete_expense,`", "gap": null}, {"n": 4, "code": "    get_expense_by_id,", "note": "Executes: `get_expense_by_id,`", "gap": null}, {"n": 5, "code": "    get_expenses_by_user,", "note": "Executes: `get_expenses_by_user,`", "gap": null}, {"n": 6, "code": "    update_expense,", "note": "Executes: `update_expense,`", "gap": null}, {"n": 7, "code": ")", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 8, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 9, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 10, "code": "def _validate_user_id(user_id: int) -> int:", "note": "`_validate_user_id`: validates `user_id` is a positive `int`.", "gap": null}, {"n": 11, "code": "    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:", "note": "Checks `isinstance(user_id, bool)` explicitly because in Python `bool` inherits from `int` (`isinstance(True, int)` is `True`!).", "gap": null}, {"n": 12, "code": "        raise ValueError(\"Invalid user ID\")", "note": "Executes: `raise ValueError(\"Invalid user ID\")`", "gap": null}, {"n": 13, "code": "    return user_id", "note": "Returns result back to the caller: `return user_id`.", "gap": null}, {"n": 14, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 15, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 16, "code": "def _validate_expense_id(expense_id: int) -> int:", "note": "`_validate_expense_id`: validates `expense_id` is a positive `int` (non-`bool`).", "gap": null}, {"n": 17, "code": "    if isinstance(expense_id, bool) or not isinstance(expense_id, int) or expense_id <= 0:", "note": "Executes: `if isinstance(expense_id, bool) or not isinstance(expense_id, int) or expense_id <= 0:`", "gap": null}, {"n": 18, "code": "        raise ValueError(\"Invalid expense ID\")", "note": "Executes: `raise ValueError(\"Invalid expense ID\")`", "gap": null}, {"n": 19, "code": "    return expense_id", "note": "Returns result back to the caller: `return expense_id`.", "gap": null}, {"n": 20, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 21, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 22, "code": "def _validate_expense_fields(", "note": "`_validate_expense_fields`: validates and cleans `title`, `amount`, and `category`.", "gap": null}, {"n": 23, "code": "    title: str,", "note": "Executes: `title: str,`", "gap": null}, {"n": 24, "code": "    amount: float | int,", "note": "Executes: `amount: float | int,`", "gap": null}, {"n": 25, "code": "    category: str,", "note": "Executes: `category: str,`", "gap": null}, {"n": 26, "code": ") -> tuple[str, float, str]:", "note": "Executes: `) -> tuple[str, float, str]:`", "gap": null}, {"n": 27, "code": "    clean_title = title.strip() if isinstance(title, str) else \"\"", "note": "Strips `title` if it's a `str`, otherwise becomes `\"\"`.", "gap": null}, {"n": 28, "code": "    if not clean_title:", "note": "Raises `ValueError(\"Title is required\")` if blank.", "gap": null}, {"n": 29, "code": "        raise ValueError(\"Title is required\")", "note": "Executes: `raise ValueError(\"Title is required\")`", "gap": null}, {"n": 30, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 31, "code": "    if isinstance(amount, bool) or not isinstance(amount, (int, float)):", "note": "Rejects `bool` or non-numeric `amount` values like `\"abc\"` or `True`.", "gap": null}, {"n": 32, "code": "        raise ValueError(\"Amount must be a number\")", "note": "Executes: `raise ValueError(\"Amount must be a number\")`", "gap": null}, {"n": 33, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 34, "code": "    numeric_amount = float(amount)", "note": "Converts `amount` to `float`.", "gap": null}, {"n": 35, "code": "    if numeric_amount <= 0:", "note": "Enforces `amount > 0` (matches `CHECK (amount > 0)` in `schema.sql`).", "gap": null}, {"n": 36, "code": "        raise ValueError(\"Amount must be greater than 0\")", "note": "Executes: `raise ValueError(\"Amount must be greater than 0\")`", "gap": null}, {"n": 37, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 38, "code": "    clean_category = category.strip().lower() if isinstance(category, str) else \"\"", "note": "GAP #5: Lowercases `category` (`category.strip().lower()`), which conflicts with `sql/schema.sql` requiring TitleCase (`'Groceries'`, `'Leisure'`, etc.).", "gap": "5"}, {"n": 39, "code": "    if not clean_category:", "note": "Executes: `if not clean_category:`", "gap": null}, {"n": 40, "code": "        raise ValueError(\"Category is required\")", "note": "Executes: `raise ValueError(\"Category is required\")`", "gap": null}, {"n": 41, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 42, "code": "    return clean_title, numeric_amount, clean_category", "note": "Returns result back to the caller: `return clean_title, numeric_amount, clean_category`.", "gap": null}, {"n": 43, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 44, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 45, "code": "def create_user_expense(", "note": "`create_user_expense`: validates inputs then calls `create_expense(...)` \u2014 GAP #4: does NOT accept or pass `expense_date`, which `expenses_repo.create_expense` requires!", "gap": "4"}, {"n": 46, "code": "    user_id: int,", "note": "Executes: `user_id: int,`", "gap": null}, {"n": 47, "code": "    title: str,", "note": "Executes: `title: str,`", "gap": null}, {"n": 48, "code": "    amount: float | int,", "note": "Executes: `amount: float | int,`", "gap": null}, {"n": 49, "code": "    category: str,", "note": "Executes: `category: str,`", "gap": null}, {"n": 50, "code": "):", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 51, "code": "    valid_user_id = _validate_user_id(user_id)", "note": "Executes: `valid_user_id = _validate_user_id(user_id)`", "gap": null}, {"n": 52, "code": "    clean_title, numeric_amount, clean_category = _validate_expense_fields(", "note": "Executes: `clean_title, numeric_amount, clean_category = _validate_expense_fields(`", "gap": null}, {"n": 53, "code": "        title=title,", "note": "Executes: `title=title,`", "gap": null}, {"n": 54, "code": "        amount=amount,", "note": "Executes: `amount=amount,`", "gap": null}, {"n": 55, "code": "        category=category,", "note": "Executes: `category=category,`", "gap": null}, {"n": 56, "code": "    )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 57, "code": "    return create_expense(", "note": "Returns result back to the caller: `return create_expense(`.", "gap": null}, {"n": 58, "code": "        user_id=valid_user_id,", "note": "Executes: `user_id=valid_user_id,`", "gap": null}, {"n": 59, "code": "        title=clean_title,", "note": "Executes: `title=clean_title,`", "gap": null}, {"n": 60, "code": "        amount=numeric_amount,", "note": "Executes: `amount=numeric_amount,`", "gap": null}, {"n": 61, "code": "        category=clean_category,", "note": "Executes: `category=clean_category,`", "gap": null}, {"n": 62, "code": "    )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 63, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 64, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 65, "code": "def list_user_expenses(user_id: int):", "note": "`list_user_expenses`: validates `user_id` and returns `get_expenses_by_user(valid_user_id)`.", "gap": null}, {"n": 66, "code": "    valid_user_id = _validate_user_id(user_id)", "note": "Executes: `valid_user_id = _validate_user_id(user_id)`", "gap": null}, {"n": 67, "code": "    return get_expenses_by_user(valid_user_id)", "note": "Returns result back to the caller: `return get_expenses_by_user(valid_user_id)`.", "gap": null}, {"n": 68, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 69, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 70, "code": "def get_user_expense(user_id: int, expense_id: int):", "note": "`get_user_expense`: fetches by `(expense_id, user_id)`; if `None`, raises `ValueError(\"Expense not found\")`.", "gap": null}, {"n": 71, "code": "    valid_user_id = _validate_user_id(user_id)", "note": "Executes: `valid_user_id = _validate_user_id(user_id)`", "gap": null}, {"n": 72, "code": "    valid_expense_id = _validate_expense_id(expense_id)", "note": "Executes: `valid_expense_id = _validate_expense_id(expense_id)`", "gap": null}, {"n": 73, "code": "    expense = get_expense_by_id(valid_expense_id, valid_user_id)", "note": "Executes: `expense = get_expense_by_id(valid_expense_id, valid_user_id)`", "gap": null}, {"n": 74, "code": "    if expense is None:", "note": "Executes: `if expense is None:`", "gap": null}, {"n": 75, "code": "        raise ValueError(\"Expense not found\")", "note": "Executes: `raise ValueError(\"Expense not found\")`", "gap": null}, {"n": 76, "code": "    return expense", "note": "Returns result back to the caller: `return expense`.", "gap": null}, {"n": 77, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 78, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 79, "code": "def update_user_expense(", "note": "`update_user_expense`: validates IDs & fields, calls `update_expense(...)` \u2014 GAP #4: also omits `expense_date`; raises `ValueError(\"Expense not found\")` if `None`.", "gap": "4"}, {"n": 80, "code": "    user_id: int,", "note": "Executes: `user_id: int,`", "gap": null}, {"n": 81, "code": "    expense_id: int,", "note": "Executes: `expense_id: int,`", "gap": null}, {"n": 82, "code": "    title: str,", "note": "Executes: `title: str,`", "gap": null}, {"n": 83, "code": "    amount: float | int,", "note": "Executes: `amount: float | int,`", "gap": null}, {"n": 84, "code": "    category: str,", "note": "Executes: `category: str,`", "gap": null}, {"n": 85, "code": "):", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 86, "code": "    valid_user_id = _validate_user_id(user_id)", "note": "Executes: `valid_user_id = _validate_user_id(user_id)`", "gap": null}, {"n": 87, "code": "    valid_expense_id = _validate_expense_id(expense_id)", "note": "Executes: `valid_expense_id = _validate_expense_id(expense_id)`", "gap": null}, {"n": 88, "code": "    clean_title, numeric_amount, clean_category = _validate_expense_fields(", "note": "Executes: `clean_title, numeric_amount, clean_category = _validate_expense_fields(`", "gap": null}, {"n": 89, "code": "        title=title,", "note": "Executes: `title=title,`", "gap": null}, {"n": 90, "code": "        amount=amount,", "note": "Executes: `amount=amount,`", "gap": null}, {"n": 91, "code": "        category=category,", "note": "Executes: `category=category,`", "gap": null}, {"n": 92, "code": "    )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 93, "code": "    updated = update_expense(", "note": "Executes: `updated = update_expense(`", "gap": null}, {"n": 94, "code": "        expense_id=valid_expense_id,", "note": "Executes: `expense_id=valid_expense_id,`", "gap": null}, {"n": 95, "code": "        user_id=valid_user_id,", "note": "Executes: `user_id=valid_user_id,`", "gap": null}, {"n": 96, "code": "        title=clean_title,", "note": "Executes: `title=clean_title,`", "gap": null}, {"n": 97, "code": "        amount=numeric_amount,", "note": "Executes: `amount=numeric_amount,`", "gap": null}, {"n": 98, "code": "        category=clean_category,", "note": "Executes: `category=clean_category,`", "gap": null}, {"n": 99, "code": "    )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 100, "code": "    if updated is None:", "note": "Executes: `if updated is None:`", "gap": null}, {"n": 101, "code": "        raise ValueError(\"Expense not found\")", "note": "Executes: `raise ValueError(\"Expense not found\")`", "gap": null}, {"n": 102, "code": "    return updated", "note": "Returns result back to the caller: `return updated`.", "gap": null}, {"n": 103, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 104, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 105, "code": "def delete_user_expense(user_id: int, expense_id: int):", "note": "`delete_user_expense`: calls `delete_expense(valid_expense_id, valid_user_id)`; raises `ValueError(\"Expense not found\")` if `None`/`False`.", "gap": null}, {"n": 106, "code": "    valid_user_id = _validate_user_id(user_id)", "note": "Executes: `valid_user_id = _validate_user_id(user_id)`", "gap": null}, {"n": 107, "code": "    valid_expense_id = _validate_expense_id(expense_id)", "note": "Executes: `valid_expense_id = _validate_expense_id(expense_id)`", "gap": null}, {"n": 108, "code": "    deleted = delete_expense(valid_expense_id, valid_user_id)", "note": "Executes: `deleted = delete_expense(valid_expense_id, valid_user_id)`", "gap": null}, {"n": 109, "code": "    if not deleted:", "note": "Executes: `if not deleted:`", "gap": null}, {"n": 110, "code": "        raise ValueError(\"Expense not found\")", "note": "Executes: `raise ValueError(\"Expense not found\")`", "gap": null}, {"n": 111, "code": "    return True", "note": "Returns result back to the caller: `return True`.", "gap": null}]}, {"name": "src/repositories/user_repo.py", "layer": "Repository (Users)", "purpose": "Runs parameterized SQL (%s) against the users table via get_connection().", "lines": [{"n": 1, "code": "import psycopg", "note": "Unused import (`psycopg`) \u2014 `get_connection()` in `src/db.py` handles `psycopg` directly.", "gap": null}, {"n": 2, "code": "from src.config import database_url", "note": "Unused import (`database_url`).", "gap": null}, {"n": 3, "code": "from src.db import get_connection", "note": "Imports `get_connection` context manager from `src/db.py`.", "gap": null}, {"n": 4, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 5, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 6, "code": "def create_user(email: str,  passwd_hash: str):", "note": "`create_user`: inserts a new user row into PostgreSQL.", "gap": null}, {"n": 7, "code": "    with get_connection() as conn:", "note": "Opens DB connection & transaction via `with get_connection() as conn:`.", "gap": null}, {"n": 8, "code": "        with conn.cursor() as cur:", "note": "Opens a SQL cursor `cur`.", "gap": null}, {"n": 9, "code": "            cur.execute(", "note": "Runs parameterized `INSERT ... VALUES (%s, %s) RETURNING id, email, created_at;` (never f-strings, preventing SQL injection).", "gap": null}, {"n": 10, "code": "            \"INSERT INTO users (email, password_hash) VALUES (%s, %s) RETURNING id, email, created_at;\",", "note": "Executes: `\"INSERT INTO users (email, password_hash) VALUES (%s, %s) RETURNING id, email, created_at;\",`", "gap": null}, {"n": 11, "code": "            (email, passwd_hash),", "note": "Executes: `(email, passwd_hash),`", "gap": null}, {"n": 12, "code": "        )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 13, "code": "            row = cur.fetchone()", "note": "`cur.fetchone()` returns a 3-tuple `(id, email, created_at)`.", "gap": null}, {"n": 14, "code": "            return row", "note": "Returns result back to the caller: `return row`.", "gap": null}, {"n": 15, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 16, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 17, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 18, "code": "def get_user_by_email(email: str):", "note": "`get_user_by_email`: looks up a user by email; returns 4-tuple `(id, email, password_hash, created_at)` or `None`.", "gap": null}, {"n": 19, "code": "    with get_connection() as conn:", "note": "Context manager block ensuring automatic resource cleanup: `with get_connection() as conn:`.", "gap": null}, {"n": 20, "code": "        with conn.cursor() as cur:", "note": "Context manager block ensuring automatic resource cleanup: `with conn.cursor() as cur:`.", "gap": null}, {"n": 21, "code": "            cur.execute(", "note": "Executes: `cur.execute(`", "gap": null}, {"n": 22, "code": "                \"SELECT id, email, password_hash, created_at FROM users WHERE email = %s;\",", "note": "Executes: `\"SELECT id, email, password_hash, created_at FROM users WHERE email = %s;\",`", "gap": null}, {"n": 23, "code": "                (email,),", "note": "Executes: `(email,),`", "gap": null}, {"n": 24, "code": "            )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 25, "code": "            row = cur.fetchone()", "note": "Executes: `row = cur.fetchone()`", "gap": null}, {"n": 26, "code": "            return row", "note": "Returns result back to the caller: `return row`.", "gap": null}, {"n": 27, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 28, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 29, "code": "def get_user_by_id(user_id: int):", "note": "`get_user_by_id`: looks up a user by primary key `id`; returns 4-tuple or `None`.", "gap": null}, {"n": 30, "code": "    with get_connection() as conn:", "note": "Context manager block ensuring automatic resource cleanup: `with get_connection() as conn:`.", "gap": null}, {"n": 31, "code": "        with conn.cursor() as cur:", "note": "Context manager block ensuring automatic resource cleanup: `with conn.cursor() as cur:`.", "gap": null}, {"n": 32, "code": "            cur.execute(", "note": "Executes: `cur.execute(`", "gap": null}, {"n": 33, "code": "                \"SELECT id, email, password_hash, created_at FROM users WHERE id = %s;\",", "note": "Executes: `\"SELECT id, email, password_hash, created_at FROM users WHERE id = %s;\",`", "gap": null}, {"n": 34, "code": "                (user_id,),", "note": "Executes: `(user_id,),`", "gap": null}, {"n": 35, "code": "            )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 36, "code": "            row = cur.fetchone()", "note": "Executes: `row = cur.fetchone()`", "gap": null}, {"n": 37, "code": "            return row", "note": "Returns result back to the caller: `return row`.", "gap": null}, {"n": 38, "code": "", "note": "Blank formatting line for readability.", "gap": null}]}, {"name": "src/repositories/expenses_repo.py", "layer": "Repository (Expenses)", "purpose": "Runs parameterized CRUD SQL against expenses, isolating ownership with WHERE id = %s AND user_id = %s.", "lines": [{"n": 1, "code": "from src.db import get_connection", "note": "Imports `get_connection` from `src/db.py`.", "gap": null}, {"n": 2, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 3, "code": "def create_expense(user_id: int, title: str, amount, category: str, expense_date):", "note": "`create_expense` requires 5 arguments including `expense_date`.", "gap": null}, {"n": 4, "code": "    with get_connection() as conn:", "note": "Context manager block ensuring automatic resource cleanup: `with get_connection() as conn:`.", "gap": null}, {"n": 5, "code": "        with conn.cursor() as cur:", "note": "Context manager block ensuring automatic resource cleanup: `with conn.cursor() as cur:`.", "gap": null}, {"n": 6, "code": "            cur.execute(", "note": "Parameterized `INSERT INTO expenses(...) VALUES (%s, %s, %s, %s,%s) RETURNING ...;`.", "gap": null}, {"n": 7, "code": "                \"INSERT INTO expenses(user_id, title, amount, category, expense_date) VALUES (%s, %s, %s, %s,%s) RETURNING id, user_id, title, amount, category, expense_date, created_at;\", ", "note": "Executes: `\"INSERT INTO expenses(user_id, title, amount, category, expense_date) VALUES (%s, %s, %s, %s,%s) RETURNING id, user_id, title, amount, category, expense_date, created_at;\",`", "gap": null}, {"n": 8, "code": "                (user_id, title, amount, category, expense_date),", "note": "Executes: `(user_id, title, amount, category, expense_date),`", "gap": null}, {"n": 9, "code": "            )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 10, "code": "            row = cur.fetchone()", "note": "Executes: `row = cur.fetchone()`", "gap": null}, {"n": 11, "code": "            return row", "note": "Returns result back to the caller: `return row`.", "gap": null}, {"n": 12, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 13, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 14, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 15, "code": "def get_expenses_by_user(user_id: int):", "note": "`get_expenses_by_user`: selects all rows owned by `user_id`, newest `expense_date` and `id` first.", "gap": null}, {"n": 16, "code": "    with get_connection() as conn:", "note": "Context manager block ensuring automatic resource cleanup: `with get_connection() as conn:`.", "gap": null}, {"n": 17, "code": "        with conn.cursor() as cur:", "note": "Context manager block ensuring automatic resource cleanup: `with conn.cursor() as cur:`.", "gap": null}, {"n": 18, "code": "            cur.execute(", "note": "Executes: `cur.execute(`", "gap": null}, {"n": 19, "code": "                \"SELECT id, user_id, title, amount, category, expense_date, created_at FROM expenses WHERE user_id = %s ORDER BY expense_date DESC, id DESC;\",", "note": "Executes: `\"SELECT id, user_id, title, amount, category, expense_date, created_at FROM expenses WHERE user_id = %s ORDER BY expense_date DESC, id DESC;\",`", "gap": null}, {"n": 20, "code": "                (user_id,),", "note": "Executes: `(user_id,),`", "gap": null}, {"n": 21, "code": "            ),", "note": "Minor syntax quirk: trailing comma after `cur.execute(...)` creates and discards a 1-tuple `(None,)` (harmless at runtime, flagged by linters).", "gap": null}, {"n": 22, "code": "            rows = cur.fetchall()", "note": "`cur.fetchall()` returns `list[tuple]` of 7-element tuples.", "gap": null}, {"n": 23, "code": "            return rows", "note": "Returns result back to the caller: `return rows`.", "gap": null}, {"n": 24, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 25, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 26, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 27, "code": "def get_expense_by_id(expense_id: int, user_id: int):", "note": "`get_expense_by_id`: checks BOTH `id = %s AND user_id = %s` so users can never read another user's expense.", "gap": null}, {"n": 28, "code": "    with get_connection() as conn:", "note": "Context manager block ensuring automatic resource cleanup: `with get_connection() as conn:`.", "gap": null}, {"n": 29, "code": "        with conn.cursor() as cur:", "note": "Context manager block ensuring automatic resource cleanup: `with conn.cursor() as cur:`.", "gap": null}, {"n": 30, "code": "            cur.execute(", "note": "Executes: `cur.execute(`", "gap": null}, {"n": 31, "code": "                \"SELECT id, user_id, title, amount, category, expense_date, created_at FROM expenses WHERE id = %s AND user_id = %s;\",", "note": "Executes: `\"SELECT id, user_id, title, amount, category, expense_date, created_at FROM expenses WHERE id = %s AND user_id = %s;\",`", "gap": null}, {"n": 32, "code": "                (expense_id, user_id),", "note": "Executes: `(expense_id, user_id),`", "gap": null}, {"n": 33, "code": "            )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 34, "code": "            row = cur.fetchone()", "note": "Executes: `row = cur.fetchone()`", "gap": null}, {"n": 35, "code": "            return row", "note": "Returns result back to the caller: `return row`.", "gap": null}, {"n": 36, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 37, "code": "def delete_expense(expense_id: int, user_id: int):", "note": "`delete_expense`: checks BOTH `id = %s AND user_id = %s` and uses `RETURNING id` so service knows whether a row was actually deleted.", "gap": null}, {"n": 38, "code": "    with get_connection() as conn:", "note": "Context manager block ensuring automatic resource cleanup: `with get_connection() as conn:`.", "gap": null}, {"n": 39, "code": "        with conn.cursor() as cur:", "note": "Context manager block ensuring automatic resource cleanup: `with conn.cursor() as cur:`.", "gap": null}, {"n": 40, "code": "            cur.execute(", "note": "Executes: `cur.execute(`", "gap": null}, {"n": 41, "code": "                \"DELETE FROM expenses WHERE  id = %s AND user_id = %s  RETURNING id;\",", "note": "Executes: `\"DELETE FROM expenses WHERE  id = %s AND user_id = %s  RETURNING id;\",`", "gap": null}, {"n": 42, "code": "                (expense_id, user_id),", "note": "Executes: `(expense_id, user_id),`", "gap": null}, {"n": 43, "code": "            )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 44, "code": "            row = cur.fetchone()", "note": "Executes: `row = cur.fetchone()`", "gap": null}, {"n": 45, "code": "            return row", "note": "Returns result back to the caller: `return row`.", "gap": null}, {"n": 46, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 47, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 48, "code": "def update_expense(expense_id: int, user_id: int, title: str, amount, category: str, expense_date):", "note": "`update_expense`: updates `title`, `amount`, `category`, `expense_date` only when `id = %s AND user_id = %s`, returning the updated 7-tuple or `None`.", "gap": null}, {"n": 49, "code": "    with get_connection() as conn:", "note": "Context manager block ensuring automatic resource cleanup: `with get_connection() as conn:`.", "gap": null}, {"n": 50, "code": "        with conn.cursor() as cur:", "note": "Context manager block ensuring automatic resource cleanup: `with conn.cursor() as cur:`.", "gap": null}, {"n": 51, "code": "            cur.execute(", "note": "Executes: `cur.execute(`", "gap": null}, {"n": 52, "code": "                \"\"\"", "note": "Executes: `\"\"\"`", "gap": null}, {"n": 53, "code": "                UPDATE expenses", "note": "Executes: `UPDATE expenses`", "gap": null}, {"n": 54, "code": "                SET title = %s, amount = %s, category = %s, expense_date = %s", "note": "Executes: `SET title = %s, amount = %s, category = %s, expense_date = %s`", "gap": null}, {"n": 55, "code": "                WHERE id = %s AND user_id = %s", "note": "Executes: `WHERE id = %s AND user_id = %s`", "gap": null}, {"n": 56, "code": "                RETURNING id, user_id, title, amount, category, expense_date, created_at;", "note": "Executes: `RETURNING id, user_id, title, amount, category, expense_date, created_at;`", "gap": null}, {"n": 57, "code": "                \"\"\",", "note": "Executes: `\"\"\",`", "gap": null}, {"n": 58, "code": "                (title, amount, category, expense_date, expense_id, user_id),", "note": "Executes: `(title, amount, category, expense_date, expense_id, user_id),`", "gap": null}, {"n": 59, "code": "            )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 60, "code": "            row = cur.fetchone()", "note": "Executes: `row = cur.fetchone()`", "gap": null}, {"n": 61, "code": "            return row", "note": "Returns result back to the caller: `return row`.", "gap": null}]}, {"name": "sql/schema.sql", "layer": "SQL Schema", "purpose": "Defines PostgreSQL users and expenses tables, foreign keys (ON DELETE CASCADE), and CHECK constraints.", "lines": [{"n": 1, "code": "CREATE TABLE IF NOT EXISTS users (", "note": "Creates `users` table only if it doesn't already exist (safe to re-run).", "gap": null}, {"n": 2, "code": "    id SERIAL PRIMARY KEY,", "note": "`SERIAL PRIMARY KEY`: auto-incrementing integer ID (`1, 2, 3...`).", "gap": null}, {"n": 3, "code": "    email VARCHAR(255) NOT NULL UNIQUE,", "note": "`email`: max 255 chars, required (`NOT NULL`), and `UNIQUE` across all users.", "gap": null}, {"n": 4, "code": "    password_hash TEXT NOT NULL,", "note": "`password_hash`: unlimited length text storing the bcrypt hash.", "gap": null}, {"n": 5, "code": "    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()", "note": "`created_at`: timezone-aware timestamp defaulting to current Postgres time `NOW()`.", "gap": null}, {"n": 6, "code": ");", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 7, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 8, "code": "CREATE TABLE IF NOT EXISTS expenses (", "note": "Creates `expenses` table.", "gap": null}, {"n": 9, "code": "    id SERIAL PRIMARY KEY,", "note": "Executes: `id SERIAL PRIMARY KEY,`", "gap": null}, {"n": 10, "code": "    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,", "note": "`user_id`: integer foreign key pointing to `users(id)`; `ON DELETE CASCADE` deletes a user's expenses if the user is deleted.", "gap": null}, {"n": 11, "code": "    title VARCHAR(255) NOT NULL,", "note": "`title`: required text up to 255 chars.", "gap": null}, {"n": 12, "code": "    amount NUMERIC(10, 2) NOT NULL CHECK (amount > 0),", "note": "`amount`: exact decimal (`NUMERIC(10, 2)`) with DB-level rule `CHECK (amount > 0)`.", "gap": null}, {"n": 13, "code": "    category VARCHAR(50) NOT NULL CHECK (", "note": "`category`: DB-level `CHECK` restricting values to 7 exact TitleCase categories (`Groceries`, `Leisure`, `Electronics`, `Utilities`, `Clothing`, `Health`, `Others`).", "gap": null}, {"n": 14, "code": "        category IN (", "note": "Executes: `category IN (`", "gap": null}, {"n": 15, "code": "            'Groceries',", "note": "Executes: `'Groceries',`", "gap": null}, {"n": 16, "code": "            'Leisure',", "note": "Executes: `'Leisure',`", "gap": null}, {"n": 17, "code": "            'Electronics',", "note": "Executes: `'Electronics',`", "gap": null}, {"n": 18, "code": "            'Utilities',", "note": "Executes: `'Utilities',`", "gap": null}, {"n": 19, "code": "            'Clothing',", "note": "Executes: `'Clothing',`", "gap": null}, {"n": 20, "code": "            'Health',", "note": "Executes: `'Health',`", "gap": null}, {"n": 21, "code": "            'Others'", "note": "Executes: `'Others'`", "gap": null}, {"n": 22, "code": "        )", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 23, "code": "    ),", "note": "Executes: `),`", "gap": null}, {"n": 24, "code": "    expense_date DATE NOT NULL,", "note": "`expense_date`: required calendar date (`YYYY-MM-DD`).", "gap": null}, {"n": 25, "code": "    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()", "note": "`created_at`: automatic UTC creation timestamp.", "gap": null}, {"n": 26, "code": ");", "note": "Closes the multi-line expression/block above.", "gap": null}]}, {"name": "pyproject.toml", "layer": "Project Config", "purpose": "Declares Python >= 3.12, runtime deps (bcrypt, psycopg, pyjwt, python-dotenv) and dev tools (pytest, ruff, pyright).", "lines": [{"n": 1, "code": "[project]", "note": "Executes: `[project]`", "gap": null}, {"n": 2, "code": "name = \"backend\"", "note": "Package name `backend`.", "gap": null}, {"n": 3, "code": "version = \"0.1.0\"", "note": "Executes: `version = \"0.1.0\"`", "gap": null}, {"n": 4, "code": "description = \"Add your description here\"", "note": "Executes: `description = \"Add your description here\"`", "gap": null}, {"n": 5, "code": "readme = \"README.md\"", "note": "Executes: `readme = \"README.md\"`", "gap": null}, {"n": 6, "code": "requires-python = \">=3.12\"", "note": "Requires Python 3.12 or newer.", "gap": null}, {"n": 7, "code": "dependencies = [", "note": "Executes: `dependencies = [`", "gap": null}, {"n": 8, "code": "    \"bcrypt>=5.0.0\",", "note": "`bcrypt>=5.0.0` for password hashing.", "gap": null}, {"n": 9, "code": "    \"psycopg[binary]>=3.3.9\",", "note": "`psycopg[binary]>=3.3.9` for PostgreSQL connectivity.", "gap": null}, {"n": 10, "code": "    \"pyjwt>=2.15.1\",", "note": "`pyjwt>=2.15.1` for HS256 JWTs.", "gap": null}, {"n": 11, "code": "    \"python-dotenv>=1.2.4\",", "note": "`python-dotenv>=1.2.4` for `.env` loading.", "gap": null}, {"n": 12, "code": "]", "note": "Closes the multi-line expression/block above.", "gap": null}, {"n": 13, "code": "", "note": "Blank formatting line for readability.", "gap": null}, {"n": 14, "code": "[dependency-groups]", "note": "Executes: `[dependency-groups]`", "gap": null}, {"n": 15, "code": "dev = [", "note": "Dev tools group: `pyright` (type checking), `pytest` (testing), `ruff` (linting/formatting).", "gap": null}, {"n": 16, "code": "    \"pyright>=1.1.414\",", "note": "Executes: `\"pyright>=1.1.414\",`", "gap": null}, {"n": 17, "code": "    \"pytest>=9.2.0\",", "note": "Executes: `\"pytest>=9.2.0\",`", "gap": null}, {"n": 18, "code": "    \"ruff>=0.17.6\",", "note": "Executes: `\"ruff>=0.17.6\",`", "gap": null}, {"n": 19, "code": "]", "note": "Closes the multi-line expression/block above.", "gap": null}]}];
+
+const KITCHEN_STATIONS = [
+  { role: "1. Customer", title: "Client (Browser / curl)", file: "HTTP Request", desc: "Places an order: HTTP Method (POST/GET/PUT/DELETE), Path (/expenses/5), Headers (Authorization: Bearer <token>), and JSON body. Waits for status code + JSON." },
+  { role: "2. Receptionist", title: "HTTP Server", file: "src/server.py", desc: "ThreadingHTTPServer listens on 127.0.0.1:8000. Handles CORS preflight (OPTIONS -> 204), reads raw bytes from self.rfile, parses JSON, checks Bearer header, and writes JSON + CORS headers to self.wfile." },
+  { role: "3. Dispatcher", title: "URL Router", file: "src/router.py", desc: "Reads ONLY method + path. Sends /auth/* to auth_handler and /expenses* to expense_handler. Rejects non-integer IDs (400), bad methods (405), and unknown paths (404)." },
+  { role: "4. Waiters", title: "Request Handlers", file: "src/handlers/*.py", desc: "Translates HTTP dictionaries into Python function arguments, verifies Bearer JWT in expense_handler, and catches PermissionError (401) or ValueError (400 / 404)." },
+  { role: "5. Security Guard", title: "Auth & Crypto", file: "src/auth.py", desc: "Hashes passwords one-way with salted bcrypt (hash_passwd / verify_passwd) and stamps/checks HS256 JWT wristbands (jwt_create / jwt_verify) using JWT_SECRET." },
+  { role: "6. Head Chef", title: "Business Services", file: "src/services/*.py", desc: "Enforces all rules: valid email, password >= 6 chars, non-empty title, numeric amount > 0 (not bool!), valid IDs. Knows zero SQL and zero HTTP." },
+  { role: "7. Pantry Clerk", title: "SQL Repositories", file: "src/repositories/*.py", desc: "Runs parameterized SQL (%s) against PostgreSQL. Enforces ownership on every expense query with WHERE id = %s AND user_id = %s." },
+  { role: "8. The Vault", title: "DB & Schema", file: "src/db.py + sql/schema.sql", desc: "get_connection() opens psycopg connection, commits if all succeeded, rolls back on any error, and always closes. Schema enforces PK, FK ON DELETE CASCADE, and CHECK rules." }
+];
+
+const SCENARIOS = [
+  { id: "reg", label: "POST /auth/register (201)", steps: [
+    { layer: "client", status: "Req", title: "Client sends email + password", desc: "Sends HTTP POST to /auth/register with JSON body.", code: 'POST /auth/register\n{"email": "  Ali@Example.com ", "password": "secret123"}' },
+    { layer: "server", status: "Parse", title: "server.py parses JSON body", desc: "_read_json_body() reads Content-Length bytes from self.rfile and runs json.loads().", code: "ok_body, body = self._read_json_body()" },
+    { layer: "router", status: "Route", title: "router.py matches /auth/register", desc: "Calls handle_register(req_body).", code: 'if clean_method == "POST" and clean_path == "/auth/register":\n    return handle_register(req_body)' },
+    { layer: "handler", status: "Adapt", title: "auth_handler pulls email & password", desc: "Passes them to auth_service.register_user().", code: 'user = register_user(email=email, password=password)' },
+    { layer: "service", status: "Validate", title: "auth_service normalizes & checks uniqueness", desc: "Lowercases email, checks '@' & '.', checks password >= 6, checks get_user_by_email() is None.", code: 'clean_email = email.strip().lower()  # "ali@example.com"' },
+    { layer: "auth", status: "Hash", title: "bcrypt hashes password with random salt", desc: "Plaintext password is never stored anywhere.", code: 'passwd_hash = hash_passwd("secret123")  # "$2b$12$..."' },
+    { layer: "repo", status: "SQL", title: "user_repo inserts into users", desc: "Runs parameterized INSERT ... RETURNING id, email, created_at.", code: 'INSERT INTO users (email, password_hash) VALUES (%s, %s) RETURNING id, email, created_at;' },
+    { layer: "db", status: "Commit", title: "get_connection() commits & closes", desc: "Saves row permanently and closes TCP socket.", code: 'conn.commit()\nconn.close()' },
+    { layer: "client", status: "201", title: "Client receives 201 Created", desc: "Returns safe user JSON (never password_hash).", code: '201 Created: {"user": {"id": 1, "email": "ali@example.com", "created_at": "..."}}' }
+  ]},
+  { id: "login", label: "POST /auth/login (200)", steps: [
+    { layer: "client", status: "Req", title: "Client sends credentials", desc: "POST /auth/login with email and password.", code: '{"email": "ali@example.com", "password": "secret123"}' },
+    { layer: "router", status: "Route", title: "router.py dispatches handle_login", desc: "Matches POST /auth/login.", code: 'return handle_login(req_body)' },
+    { layer: "repo", status: "Select", title: "user_repo fetches stored hash", desc: "Selects (id, email, password_hash, created_at) by normalized email.", code: 'SELECT id, email, password_hash, created_at FROM users WHERE email = %s;' },
+    { layer: "auth", status: "Verify + JWT", title: "verify_passwd + jwt_create", desc: "Checks bcrypt hash; on match creates HS256 JWT with sub=str(user_id), iat, exp (+30m).", code: 'token = jwt_create(1)  # eyJhbGciOiJIUzI1NiIs...' },
+    { layer: "client", status: "200", title: "Client receives access_token", desc: "Saves token for future Authorization: Bearer <token> requests.", code: '200 OK: {"access_token": "eyJhbG...", "user_id": 1, "email": "ali@example.com"}' }
+  ]},
+  { id: "create", label: "POST /expenses (201)", steps: [
+    { layer: "client", status: "Req", title: "Authenticated POST /expenses", desc: "Sends Authorization: Bearer <jwt> header + JSON expense fields.", code: 'Authorization: Bearer eyJhbG...\n{"title": "Coffee", "amount": 4.5, "category": "Groceries", "expense_date": "2026-12-05"}' },
+    { layer: "server", status: "CORS + JSON", title: "server.py reads JSON & Authorization", desc: "Parses JSON body and checks Authorization header format.", code: '_read_json_body() + _extract_user_id()' },
+    { layer: "router", status: "Route", title: "router.py matches POST /expenses", desc: "Dispatches handle_create_expense(req_headers, req_body).", code: 'return handle_create_expense(req_headers, req_body)' },
+    { layer: "handler", status: "Auth", title: "expense_handler extracts user_id from JWT", desc: "Decodes JWT to find who is making the request (returns 401 if invalid/missing).", code: 'user_id = _extract_user_id(headers)' },
+    { layer: "service", status: "Validate", title: "expense_service validates rules", desc: "Checks title non-empty, amount > 0 (and not bool), category non-empty.", code: '_validate_expense_fields(title, amount, category)' },
+    { layer: "repo", status: "Insert", title: "expenses_repo inserts into PostgreSQL", desc: "Parameterized INSERT INTO expenses ... RETURNING *.", code: 'INSERT INTO expenses(user_id, title, amount, category, expense_date) VALUES (%s, %s, %s, %s, %s)...' },
+    { layer: "db", status: "Commit", title: "PostgreSQL checks constraints & commits", desc: "Verifies user_id FK, amount > 0, category IN 7 values, expense_date NOT NULL.", code: 'conn.commit()' },
+    { layer: "client", status: "201", title: "201 Created JSON response", desc: "Returns the created expense with CORS headers.", code: '201 Created: {"expense": {"id": 1, "user_id": 1, "title": "Coffee", "amount": 4.5, ...}}' }
+  ]},
+  { id: "del404", label: "DELETE /expenses/99 (404 Not Owner)", isErr: true, steps: [
+    { layer: "client", status: "Req", title: "User #1 tries to delete expense #99 (owned by User #2)", desc: "Authenticated as user_id=1, sends DELETE /expenses/99.", code: 'DELETE /expenses/99\nAuthorization: Bearer <token_user_1>' },
+    { layer: "router", status: "Parse ID", title: "router.py parses integer 99", desc: "int('99') succeeds -> handle_delete_expense(req_headers, 99).", code: 'expense_id = int(parts[1])  # 99' },
+    { layer: "repo", status: "SQL Filter", title: "SQL checks BOTH id AND user_id", desc: "WHERE id = 99 AND user_id = 1 matches 0 rows -> returns None.", code: 'DELETE FROM expenses WHERE id = %s AND user_id = %s RETURNING id;' },
+    { layer: "service", status: "Raise", title: "expense_service raises ValueError('Expense not found')", desc: "Treats unowned and nonexistent identically so attackers can't probe IDs.", code: 'if not deleted: raise ValueError("Expense not found")' },
+    { layer: "handler", status: "404", title: "404 Not Found returned", desc: "expense_handler sees 'not found' in message and returns 404.", code: '404 Not Found: {"error": "Expense not found"}' }
+  ]}
+];
+
+const GLOSSARY = [
+  ["ThreadingHTTPServer", "Python stdlib HTTP server that handles each client request in its own thread so slow DB queries don't block other users."],
+  ["BaseHTTPRequestHandler", "Base class giving us do_GET/do_POST, self.path, self.headers, self.rfile (input bytes), and self.wfile (output bytes)."],
+  ["protocol_version = 'HTTP/1.1'", "Tells BaseHTTPRequestHandler to speak HTTP/1.1 (requires Content-Length header on responses)."],
+  ["CORS & OPTIONS Preflight", "Browser security rule: before cross-origin POST/PUT/DELETE with Authorization headers, browsers send OPTIONS; do_OPTIONS replies 204 + _cors_headers()."],
+  ["bcrypt + gensalt()", "Slow, salted one-way password hash. Even two users with the same password get totally different hashes in PostgreSQL."],
+  ["JWT (HS256)", "Signed 3-part token (Header.Payload.Signature). Payload has sub (user ID), iat (issued at), exp (expiry). Anyone can read payload; only server with JWT_SECRET can sign it."],
+  ["@contextmanager", "Powers `with get_connection() as conn:` in src/db.py so commit, rollback on error, and close happen automatically."],
+  ["Parameterized SQL (%s)", "Passing values as a tuple to cur.execute(sql, (val,)) so psycopg escapes input and blocks SQL injection."],
+  ["isinstance(x, bool)", "In Python, `bool` is a subclass of `int` (`isinstance(True, int) == True`), so expense_service explicitly rejects booleans!"],
+  ["ON DELETE CASCADE", "PostgreSQL FK rule on expenses.user_id: deleting a user automatically deletes all their expenses."],
+  ["RETURNING", "PostgreSQL SQL clause that returns the newly inserted/updated/deleted columns in the same query without a second SELECT."]
+];
+
+const QUIZ = [
+  {
+    q: "1. In src/router.py, what happens if someone sends POST /register instead of POST /auth/register?",
+    opts: ["It registers the user with 201", "It returns 404 Route not found", "It returns 405 Method not allowed", "It crashes with 500"],
+    ans: 1,
+    exp: "src/router.py only defines '/auth/register' and '/auth/login'. '/register' does not match any branch, so line 51 returns (404, {'error': 'Route not found'})."
+  },
+  {
+    q: "2. Why does src/services/expense_service.py check `isinstance(amount, bool)` before `isinstance(amount, (int, float))`?",
+    opts: ["Because JSON has no floats", "Because in Python bool is a subclass of int (isinstance(True, int) is True)", "Because PostgreSQL converts bools to negative numbers", "To allow strings like 'true'"],
+    ans: 1,
+    exp: "In Python, True == 1 and isinstance(True, int) is True! Without that guard, JSON `{\"amount\": true}` would sneak into the database as 1.00."
+  },
+  {
+    q: "3. What does `with get_connection() as conn:` in src/db.py do when a SQL constraint fails?",
+    opts: ["Commits partial writes and keeps connection open", "Calls conn.rollback(), re-raises the exception, and closes conn in finally", "Silently ignores the error and returns None", "Deletes the table"],
+    ans: 1,
+    exp: "In src/db.py lines 14–18, `except Exception:` calls `conn.rollback()` and `raise`, then `finally:` always executes `conn.close()`."
+  },
+  {
+    q: "4. Why does User #1 sending DELETE /expenses/99 (owned by User #2) get 404 instead of 403?",
+    opts: ["expenses_repo filters `WHERE id = %s AND user_id = %s`, returning None, and expense_service raises 'Expense not found'", "PostgreSQL throws PermissionError", "router.py checks ownership", "server.py blocks DELETE"],
+    ans: 0,
+    exp: "Scoping the SQL WHERE clause by user_id returns 0 rows (None). Returning 404 prevents attackers from discovering whether expense #99 exists for another user."
+  },
+  {
+    q: "5. What is currently broken in `src/handlers/auth_handler.py` line 16 when creating a user?",
+    opts: ["It hashes the email instead of password", "It tries to unpack 4 values from user_repo.create_user, which returns a 3-tuple (id, email, created_at)", "It returns status 200 instead of 201", "It uses SQLite instead of Postgres"],
+    ans: 1,
+    exp: "user_repo.create_user runs `RETURNING id, email, created_at` (3 columns), while auth_handler line 16 tries `user_id, clean_email, _, created_at = user` (4 variables), causing ValueError -> 400."
+  },
+  {
+    q: "6. Can a user read the contents of their own JWT payload without knowing JWT_SECRET?",
+    opts: ["No, JWT payloads are AES-encrypted", "Yes, the middle part is just Base64URL-encoded JSON, so never put secrets/passwords inside a JWT", "Only on PostgreSQL", "Only if expires_minutes > 60"],
+    ans: 1,
+    exp: "HS256 JWTs are signed (tamper-proof), NOT encrypted! Anyone can decode the payload (`sub`, `iat`, `exp`), which is why only non-sensitive IDs belong there."
+  },
+  {
+    q: "7. Why does `expense_service._validate_expense_fields` currently clash with `sql/schema.sql` on `category`?",
+    opts: ["Service lowercases category (`category.strip().lower()`), while schema.sql CHECK requires TitleCase ('Groceries', 'Leisure', etc.)", "Service converts category to an integer", "schema.sql forbids 'Groceries'", "PostgreSQL doesn't support VARCHAR(50)"],
+    ans: 0,
+    exp: "PostgreSQL string comparisons in `CHECK (category IN ('Groceries', ...))` are case-sensitive, so `'groceries'` triggers a CheckViolation -> 500."
+  },
+  {
+    q: "8. What HTTP status code does `src/router.py` return for `GET /expenses/hello`?",
+    opts: ["404 Route not found", "400 Expense ID must be an integer", "405 Method not allowed", "401 Unauthorized"],
+    ans: 1,
+    exp: "Lines 38–41 of src/router.py wrap `int(parts[1])` in try/except ValueError and return `(400, {'error': 'Expense ID must be an integer'})`."
+  },
+  {
+    q: "9. Why does `src/server.py` implement `do_OPTIONS` returning `204` with `_cors_headers()`?",
+    opts: ["To serve HTML pages", "To answer browser CORS preflight checks before cross-origin POST/PUT/DELETE requests with Authorization headers", "To reset the PostgreSQL database", "To verify passwords"],
+    ans: 1,
+    exp: "Browsers send an automatic `OPTIONS` preflight check before cross-origin JSON + Authorization requests; `204` + `Access-Control-Allow-*` approves it."
+  },
+  {
+    q: "10. What happens in `src/config.py` if `.env` is missing `JWT_SECRET`?",
+    opts: ["It defaults to 'secret'", "It generates a random key", "It immediately raises RuntimeError('Missing JWT_SECRET') on import", "It only fails at login"],
+    ans: 2,
+    exp: "Lines 14–15 of src/config.py fail fast at module import time so the app never runs insecurely."
+  }
+];
+
+// Theme & Tabs
+document.getElementById("themeBtn").onclick = () => document.body.classList.toggle("dark");
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  };
+});
+
+// Kitchen Analogy
+let selStation = 0;
+function renderKitchen() {
+  const g = document.getElementById("kitchenGrid");
+  g.innerHTML = "";
+  KITCHEN_STATIONS.forEach((st, i) => {
+    const b = document.createElement("button");
+    b.className = "station" + (i === selStation ? " sel" : "");
+    b.innerHTML = `<div class="role">${st.role}</div><div class="title">${st.title}</div><div class="file">${st.file}</div>`;
+    b.onclick = () => { selStation = i; renderKitchen(); };
+    g.appendChild(b);
+  });
+  const s = KITCHEN_STATIONS[selStation];
+  document.getElementById("kitchenDetail").innerHTML = `<strong>${s.role} — ${s.title} (<code>${s.file}</code>):</strong> ${s.desc}`;
+}
+
+// Step Simulator
+let curScenario = SCENARIOS[0], curStep = 0, playTimer = null;
+function renderSim() {
+  const sb = document.getElementById("scenarioBtns");
+  sb.innerHTML = "";
+  SCENARIOS.forEach(sc => {
+    const b = document.createElement("button");
+    b.textContent = sc.label;
+    if (sc.id === curScenario.id) b.classList.add("active");
+    b.onclick = () => { stopPlay(); curScenario = sc; curStep = 0; renderSim(); };
+    sb.appendChild(b);
+  });
+  const st = curScenario.steps[curStep];
+  document.getElementById("stepCounter").textContent = `Step ${curStep + 1} / ${curScenario.steps.length}`;
+  document.getElementById("prevStepBtn").disabled = curStep === 0;
+  document.getElementById("nextStepBtn").disabled = curStep === curScenario.steps.length - 1;
+  document.querySelectorAll("#flowRail .layer-box").forEach(el => {
+    el.classList.remove("lit", "lit-err");
+    if (el.dataset.layer === st.layer) {
+      el.classList.add(curScenario.isErr && curStep >= curScenario.steps.length - 2 ? "lit-err" : "lit");
+    }
+  });
+  const cls = curScenario.isErr && curStep >= curScenario.steps.length - 2 ? "b-err" : "b-info";
+  document.getElementById("stepDetail").innerHTML = `<span class="badge ${cls}">${st.status}</span> <strong style="margin-left:6px">${st.title}</strong><p style="margin:6px 0 0">${st.desc}</p><pre>${esc(st.code)}</pre>`;
+}
+function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById("autoPlayBtn").textContent = "Auto-Play"; } }
+document.getElementById("prevStepBtn").onclick = () => { stopPlay(); if (curStep > 0) { curStep--; renderSim(); } };
+document.getElementById("nextStepBtn").onclick = () => { stopPlay(); if (curStep < curScenario.steps.length - 1) { curStep++; renderSim(); } };
+document.getElementById("resetStepBtn").onclick = () => { stopPlay(); curStep = 0; renderSim(); };
+document.getElementById("autoPlayBtn").onclick = () => {
+  if (playTimer) { stopPlay(); return; }
+  if (curStep >= curScenario.steps.length - 1) curStep = 0;
+  document.getElementById("autoPlayBtn").textContent = "Pause";
+  playTimer = setInterval(() => {
+    if (curStep < curScenario.steps.length - 1) { curStep++; renderSim(); } else { stopPlay(); }
+  }, 1500);
+};
+
+// Live Mini-Backend Playground
+let simDB = { users: [], expenses: [], nextUid: 1, nextEid: 1 };
+function seedDB() {
+  simDB = {
+    users: [{ id: 2, email: "bob@example.com", password_hash: "$2b$12$bobHashDemo9876543210", plain: "bobpass", created_at: "2026-12-05T10:00:00Z" }],
+    expenses: [{ id: 1, user_id: 2, title: "Bob Headphones", amount: 89.99, category: "Electronics", expense_date: "2026-12-04", created_at: "2026-12-04T12:00:00Z" }],
+    nextUid: 3, nextEid: 2
+  };
+  // Pre-seed user 1? Let user register Ali as id=3 or start fresh with Bob id=2 so ownership tests work immediately!
+}
+seedDB();
+
+const PRESETS = [
+  { label: "1. Register Ali", m: "POST", p: "/auth/register", auth: "", body: '{"email": "Ali@Example.com", "password": "secret123"}' },
+  { label: "2. Login Ali", m: "POST", p: "/auth/login", auth: "", body: '{"email": "ali@example.com", "password": "secret123"}' },
+  { label: "3. Create Expense", m: "POST", p: "/expenses", auth: "KEEP", body: '{"title": "Coffee & Bread", "amount": 6.50, "category": "Groceries", "expense_date": "2026-12-05"}' },
+  { label: "4. List My Expenses", m: "GET", p: "/expenses", auth: "KEEP", body: "" },
+  { label: "5. Bad Amount (-5)", m: "POST", p: "/expenses", auth: "KEEP", body: '{"title": "Bad", "amount": -5, "category": "Groceries", "expense_date": "2026-12-05"}' },
+  { label: "6. Try Bob's Expense #1 (404)", m: "DELETE", p: "/expenses/1", auth: "KEEP", body: "" },
+  { label: "7. Bad Token (401)", m: "GET", p: "/expenses", auth: "Bearer tampered.jwt.token", body: "" },
+  { label: "8. Bad ID /expenses/abc", m: "GET", p: "/expenses/abc", auth: "KEEP", body: "" }
+];
+
+function makeFakeJwt(uid) {
+  const hdr = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" })).replace(/=/g, "");
+  const now = Math.floor(Date.now() / 1000);
+  const pay = btoa(JSON.stringify({ sub: String(uid), iat: now, exp: now + 1800 })).replace(/=/g, "");
+  const sig = btoa("demo-sig-user-" + uid).replace(/=/g, "");
+  return `${hdr}.${pay}.${sig}`;
+}
+
+function parseFakeJwt(token) {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const hdr = JSON.parse(atob(parts[0]));
+    const pay = JSON.parse(atob(parts[1]));
+    const expectedSig = btoa("demo-sig-user-" + pay.sub).replace(/=/g, "");
+    if (parts[2] !== expectedSig) return { error: "Invalid signature (tampered token)", hdr, pay, parts };
+    return { ok: true, hdr, pay, parts };
+  } catch { return null; }
+}
+
+function renderJwtBox() {
+  const raw = document.getElementById("reqAuth").value.trim();
+  const box = document.getElementById("jwtInspector");
+  if (!raw.startsWith("Bearer ")) { box.innerHTML = `<small style="color:var(--muted)">No Bearer JWT attached yet. Login first to inspect a live token.</small>`; return; }
+  const tok = raw.slice(7).trim();
+  const parsed = parseFakeJwt(tok);
+  if (!parsed) { box.innerHTML = `<span class="badge b-err">Malformed JWT (not 3 dot-separated Base64 parts)</span>`; return; }
+  box.innerHTML = `
+    <strong>Live JWT Anatomy:</strong> ${parsed.ok ? '<span class="badge b-ok">Valid Signature</span>' : '<span class="badge b-err">Invalid Signature</span>'}
+    <div class="jwt-parts">
+      <div class="jwt-part" style="background:var(--accent-soft)"><strong>HEADER</strong><br>${esc(JSON.stringify(parsed.hdr))}</div>
+      <div class="jwt-part" style="background:var(--warn-soft)"><strong>PAYLOAD (decoded!)</strong><br>${esc(JSON.stringify(parsed.pay))}</div>
+      <div class="jwt-part" style="background:${parsed.ok ? 'var(--ok-soft)' : 'var(--err-soft)'}"><strong>SIGNATURE</strong><br>${esc(parsed.parts[2])}</div>
+    </div>`;
+}
+
+function renderDbViews() {
+  const uHtml = `<table><thead><tr><th>id</th><th>email</th><th>password_hash</th></tr></thead><tbody>` +
+    simDB.users.map(u => `<tr><td>${u.id}</td><td>${esc(u.email)}</td><td><code>${esc(u.password_hash)}</code></td></tr>`).join("") + `</tbody></table>`;
+  const eHtml = simDB.expenses.length === 0 ? `<p style="color:var(--muted)">No rows yet.</p>` :
+    `<table><thead><tr><th>id</th><th>user_id</th><th>title</th><th>amount</th><th>category</th><th>date</th></tr></thead><tbody>` +
+    simDB.expenses.map(e => `<tr><td>${e.id}</td><td>${e.user_id}</td><td>${esc(e.title)}</td><td>${e.amount}</td><td>${esc(e.category)}</td><td>${esc(e.expense_date)}</td></tr>`).join("") + `</tbody></table>`;
+  document.getElementById("dbUsersView").innerHTML = uHtml;
+  document.getElementById("dbExpensesView").innerHTML = eHtml;
+}
+
+function runSimulatedRequest() {
+  const mode = document.getElementById("engineMode").value;
+  const method = document.getElementById("reqMethod").value.toUpperCase();
+  const rawPath = document.getElementById("reqPath").value.trim();
+  const authHeader = document.getElementById("reqAuth").value.trim();
+  const rawBody = document.getElementById("reqBody").value.trim();
+  const trace = [];
+  let status = 200, resp = {};
+
+  function finish(st, body) {
+    status = st; resp = body;
+    const cls = st < 300 ? "b-ok" : (st < 500 ? "b-warn" : "b-err");
+    document.getElementById("simResponse").innerHTML = `
+      <div><span class="badge ${cls}">HTTP ${st}</span> <strong style="margin-left:6px">${method} ${esc(rawPath)}</strong></div>
+      <h4 style="margin:10px 0 4px">Execution Trace:</h4>
+      <ol style="margin:0;padding-left:20px;font-size:0.86rem">${trace.map(t => `<li>${t}</li>`).join("")}</ol>
+      <h4 style="margin:10px 0 4px">JSON Response + CORS:</h4>
+      <pre>Access-Control-Allow-Origin: *\nContent-Type: application/json; charset=utf-8\n\n${esc(JSON.stringify(resp, null, 2))}</pre>`;
+    renderDbViews();
+    renderJwtBox();
+  }
+
+  if (method === "OPTIONS") {
+    trace.push("<code>server.do_OPTIONS()</code> -> CORS preflight approved.");
+    return finish(204, {});
+  }
+
+  if (mode === "current") {
+    trace.push("<code>src/server.py</code> imports <code>decode_token</code> from <code>src/auth.py</code> and <code>handle_request</code> from <code>src/router.py</code>.");
+    trace.push("<strong style='color:var(--err)'>Gap #1 Triggered:</strong> <code>ImportError: cannot import name 'decode_token' from 'src.auth'</code> (real names are <code>jwt_verify</code> and <code>route_request</code>). Switch Mode to <em>Fixed Target Flow</em> to execute the full pipeline!");
+    return finish(500, { error: "Gap #1: ImportError in src/server.py (decode_token / handle_request)" });
+  }
+
+  let body = {};
+  if (rawBody) {
+    try { body = JSON.parse(rawBody); trace.push("<code>server._read_json_body()</code> parsed JSON body into Python dict."); }
+    catch { trace.push("<code>server._read_json_body()</code> failed <code>json.loads()</code>."); return finish(400, { error: "Invalid JSON body" }); }
+  } else { trace.push("<code>server._read_json_body()</code> -> empty body <code>{}</code>."); }
+
+  const cleanPath = rawPath.split("?")[0].replace(/\/+$/, "") || "/";
+  trace.push(`<code>router.route_request("${method}", "${cleanPath}")</code> inspecting path.`);
+
+  if (method === "POST" && cleanPath === "/auth/register") {
+    if (typeof body !== "object" || Array.isArray(body) || body === null) return finish(400, { error: "Invalid JSON body" });
+    const cleanEmail = String(body.email || "").trim().toLowerCase();
+    const pwd = String(body.password || "");
+    const [loc, dom] = cleanEmail.split("@");
+    if (!cleanEmail || !loc || !dom || !dom.includes(".")) { trace.push("<code>auth_service.register_user()</code> rejected invalid email."); return finish(400, { error: "Invalid email" }); }
+    if (pwd.length < 6) { trace.push("<code>auth_service.register_user()</code> rejected short password."); return finish(400, { error: "Password must be at least 6 characters" }); }
+    if (simDB.users.some(u => u.email === cleanEmail)) { trace.push("<code>user_repo.get_user_by_email()</code> found existing account."); return finish(400, { error: "Email already registered" }); }
+    const user = { id: simDB.nextUid++, email: cleanEmail, password_hash: `$2b$12$demoSalt${Math.random().toString(36).slice(2, 10)}`, plain: pwd, created_at: new Date().toISOString() };
+    simDB.users.push(user);
+    trace.push("<code>auth.hash_passwd()</code> salted + hashed password via bcrypt.");
+    trace.push("<code>user_repo.create_user()</code> -> <code>db.get_connection()</code> committed row into <code>users</code>.");
+    return finish(201, { user: { id: user.id, email: user.email, created_at: user.created_at } });
+  }
+
+  if (method === "POST" && cleanPath === "/auth/login") {
+    const cleanEmail = String(body.email || "").trim().toLowerCase();
+    const pwd = String(body.password || "");
+    const user = simDB.users.find(u => u.email === cleanEmail);
+    if (!user || user.plain !== pwd) { trace.push("<code>auth_service.login_user()</code> failed email/bcrypt check -> 401."); return finish(401, { error: "Invalid email or password" }); }
+    const tok = makeFakeJwt(user.id);
+    document.getElementById("reqAuth").value = "Bearer " + tok;
+    trace.push("<code>auth.verify_passwd()</code> returned True; <code>auth.jwt_create()</code> signed HS256 JWT (auto-copied into Authorization box!).");
+    return finish(200, { access_token: tok, user_id: user.id, email: user.email });
+  }
+
+  // Expenses routes require auth
+  function requireAuth() {
+    if (!authHeader.startsWith("Bearer ")) { trace.push("<code>_extract_user_id()</code> missing Bearer prefix -> 401."); return null; }
+    const tok = authHeader.slice(7).trim();
+    const parsed = parseFakeJwt(tok);
+    if (!parsed || !parsed.ok) { trace.push("<code>auth.jwt_verify()</code> rejected signature/format -> 401."); return null; }
+    trace.push(`<code>auth.jwt_verify()</code> verified token for <code>sub=${parsed.pay.sub}</code>.`);
+    return Number(parsed.pay.sub);
+  }
+
+  if (cleanPath === "/expenses") {
+    if (method === "GET") {
+      const uid = requireAuth(); if (!uid) return finish(401, { error: "Invalid or expired token" });
+      const rows = simDB.expenses.filter(e => e.user_id === uid).sort((a, b) => b.expense_date.localeCompare(a.expense_date) || b.id - a.id);
+      trace.push(`<code>expenses_repo.get_expenses_by_user(${uid})</code> returned ${rows.length} row(s).`);
+      return finish(200, { expenses: rows });
+    }
+    if (method === "POST") {
+      const uid = requireAuth(); if (!uid) return finish(401, { error: "Invalid or expired token" });
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      if (!title) return finish(400, { error: "Title is required" });
+      if (typeof body.amount === "boolean" || typeof body.amount !== "number") return finish(400, { error: "Amount must be a number" });
+      if (body.amount <= 0) { trace.push("<code>expense_service</code> rejected amount <= 0."); return finish(400, { error: "Amount must be greater than 0" }); }
+      const allowed = ["Groceries", "Leisure", "Electronics", "Utilities", "Clothing", "Health", "Others"];
+      const cat = String(body.category || "").trim();
+      const matchedCat = allowed.find(c => c.toLowerCase() === cat.toLowerCase());
+      if (!matchedCat) return finish(400, { error: `Category must be one of: ${allowed.join(", ")}` });
+      const expDate = String(body.expense_date || new Date().toISOString().slice(0, 10));
+      const row = { id: simDB.nextEid++, user_id: uid, title, amount: Number(body.amount.toFixed(2)), category: matchedCat, expense_date: expDate, created_at: new Date().toISOString() };
+      simDB.expenses.push(row);
+      trace.push("<code>expenses_repo.create_expense()</code> inserted row and committed.");
+      return finish(201, { expense: row });
+    }
+    return finish(405, { error: "Method not allowed" });
+  }
+
+  if (cleanPath.startsWith("/expenses/")) {
+    const segs = cleanPath.slice(1).split("/");
+    if (segs.length === 2) {
+      const eid = Number(segs[1]);
+      if (!Number.isInteger(eid) || String(eid) !== segs[1]) {
+        trace.push("<code>router.py</code> failed <code>int(parts[1])</code>.");
+        return finish(400, { error: "Expense ID must be an integer" });
+      }
+      const uid = requireAuth(); if (!uid) return finish(401, { error: "Invalid or expired token" });
+      const idx = simDB.expenses.findIndex(e => e.id === eid && e.user_id === uid);
+      if (method === "GET") {
+        if (idx === -1) { trace.push(`<code>WHERE id=${eid} AND user_id=${uid}</code> returned None -> 404.`); return finish(404, { error: "Expense not found" }); }
+        return finish(200, { expense: simDB.expenses[idx] });
+      }
+      if (method === "PUT" || method === "PATCH") {
+        if (idx === -1) { trace.push(`<code>UPDATE ... WHERE id=${eid} AND user_id=${uid}</code> affected 0 rows -> 404.`); return finish(404, { error: "Expense not found" }); }
+        const title = typeof body.title === "string" ? body.title.trim() : "";
+        if (!title || typeof body.amount !== "number" || body.amount <= 0) return finish(400, { error: "Invalid expense fields" });
+        simDB.expenses[idx] = { ...simDB.expenses[idx], title, amount: Number(body.amount.toFixed(2)), category: body.category || simDB.expenses[idx].category, expense_date: body.expense_date || simDB.expenses[idx].expense_date };
+        trace.push("<code>expenses_repo.update_expense()</code> updated & committed.");
+        return finish(200, { expense: simDB.expenses[idx] });
+      }
+      if (method === "DELETE") {
+        if (idx === -1) { trace.push(`<code>DELETE ... WHERE id=${eid} AND user_id=${uid}</code> affected 0 rows -> 404.`); return finish(404, { error: "Expense not found" }); }
+        simDB.expenses.splice(idx, 1);
+        trace.push("<code>expenses_repo.delete_expense()</code> deleted row & committed.");
+        return finish(200, { deleted: true });
+      }
+      return finish(405, { error: "Method not allowed" });
+    }
+  }
+  return finish(404, { error: "Route not found" });
+}
+
+const pDiv = document.getElementById("presetBtns");
+PRESETS.forEach(pr => {
+  const b = document.createElement("button");
+  b.textContent = pr.label;
+  b.onclick = () => {
+    document.getElementById("reqMethod").value = pr.m;
+    document.getElementById("reqPath").value = pr.p;
+    if (pr.auth !== "KEEP") document.getElementById("reqAuth").value = pr.auth;
+    document.getElementById("reqBody").value = pr.body;
+    runSimulatedRequest();
+  };
+  pDiv.appendChild(b);
+});
+document.getElementById("sendReqBtn").onclick = runSimulatedRequest;
+document.getElementById("reqAuth").oninput = renderJwtBox;
+document.getElementById("resetDbBtn").onclick = () => { seedDB(); document.getElementById("reqAuth").value = ""; renderDbViews(); renderJwtBox(); };
+
+// Line-by-Line Code Explorer
+let curFileIdx = 0, curLineIdx = 0;
+function renderCodeExplorer() {
+  const fb = document.getElementById("fileBtns");
+  fb.innerHTML = "";
+  FILES_DATA.forEach((f, i) => {
+    const b = document.createElement("button");
+    b.textContent = f.name;
+    if (i === curFileIdx) b.classList.add("active");
+    b.onclick = () => { curFileIdx = i; curLineIdx = 0; renderCodeExplorer(); };
+    fb.appendChild(b);
+  });
+  const f = FILES_DATA[curFileIdx];
+  const linesHtml = f.lines.map((ln, idx) => {
+    const cls = ["cline", idx === curLineIdx ? "active" : "", ln.gap ? "gap" : ""].filter(Boolean).join(" ");
+    return `<div class="${cls}" data-idx="${idx}"><span class="ln">${ln.n}</span><span class="txt">${esc(ln.code || " ")}</span></div>`;
+  }).join("");
+  document.getElementById("codeMiddle").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+      <div><span class="badge b-info">${esc(f.layer)}</span> <strong style="margin-left:6px"><code>${esc(f.name)}</code></strong></div>
+      <div><button id="prevLnBtn">Prev Line</button> <button id="nextLnBtn" class="active">Next Line</button></div>
+    </div>
+    <p style="margin:0 0 10px;font-size:0.88rem;color:var(--muted)">${esc(f.purpose)}</p>
+    <div class="code-lines">${linesHtml}</div>`;
+  document.querySelectorAll("#codeMiddle .cline").forEach(el => {
+    el.onclick = () => { curLineIdx = Number(el.dataset.idx); renderCodeExplorer(); };
+  });
+  document.getElementById("prevLnBtn").onclick = () => { if (curLineIdx > 0) { curLineIdx--; renderCodeExplorer(); } };
+  document.getElementById("nextLnBtn").onclick = () => { if (curLineIdx < f.lines.length - 1) { curLineIdx++; renderCodeExplorer(); } };
+
+  const cur = f.lines[curLineIdx];
+  document.getElementById("lineInspector").innerHTML = `
+    <span class="badge ${cur.gap ? "b-warn" : "b-info"}">Line ${cur.n} of ${f.lines.length}${cur.gap ? " • Gap #" + cur.gap : ""}</span>
+    <pre style="margin-top:10px">${esc(cur.code || "# (empty line)")}</pre>
+    <h4 style="margin:12px 0 6px">What This Line Does:</h4>
+    <p style="margin:0">${esc(cur.note)}</p>`;
+}
+
+// Quiz
+let quizState = JSON.parse(localStorage.getItem("exp_backend_quiz") || "{}");
+function renderQuiz() {
+  const qc = document.getElementById("quizContainer");
+  let score = 0;
+  qc.innerHTML = QUIZ.map((q, qi) => {
+    const picked = quizState[qi];
+    if (picked === q.ans) score++;
+    const opts = q.opts.map((o, oi) => {
+      let cls = "quiz-opt";
+      if (picked !== undefined) {
+        if (oi === q.ans) cls += " correct";
+        else if (oi === picked) cls += " wrong";
+      }
+      return `<button class="${cls}" data-q="${qi}" data-o="${oi}">${esc(o)}</button>`;
+    }).join("");
+    const fb = picked !== undefined ? `<p style="margin:8px 0 0;font-size:0.88rem"><strong>${picked === q.ans ? "Correct!" : "Not quite."}</strong> ${esc(q.exp)}</p>` : "";
+    return `<div class="card" style="background:var(--surface-2)"><strong>${esc(q.q)}</strong>${opts}${fb}</div>`;
+  }).join("");
+  document.getElementById("quizScore").textContent = `Score: ${score} / ${QUIZ.length}`;
+  qc.querySelectorAll(".quiz-opt").forEach(btn => {
+    btn.onclick = () => {
+      quizState[Number(btn.dataset.q)] = Number(btn.dataset.o);
+      localStorage.setItem("exp_backend_quiz", JSON.stringify(quizState));
+      renderQuiz();
+    };
+  });
+}
+document.getElementById("resetQuizBtn").onclick = () => { quizState = {}; localStorage.removeItem("exp_backend_quiz"); renderQuiz(); };
+
+// Glossary
+function renderGlossary(q = "") {
+  const s = q.trim().toLowerCase();
+  document.getElementById("glossaryList").innerHTML = GLOSSARY
+    .filter(([k, v]) => !s || k.toLowerCase().includes(s) || v.toLowerCase().includes(s))
+    .map(([k, v]) => `<div class="card" style="margin:0;background:var(--surface-2)"><strong><code>${esc(k)}</code></strong><p style="margin:6px 0 0;font-size:0.88rem">${esc(v)}</p></div>`)
+    .join("");
+}
+document.getElementById("glossarySearch").oninput = e => renderGlossary(e.target.value);
+
+// Zoom modal
+const modal = document.getElementById("imgModal"), modalImg = document.getElementById("modalImg");
+document.querySelectorAll(".diagram-img").forEach(img => { img.onclick = () => { modalImg.src = img.src; modal.classList.add("open"); }; });
+modal.onclick = () => modal.classList.remove("open");
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+renderKitchen();
+renderSim();
+renderDbViews();
+renderJwtBox();
+renderCodeExplorer();
+renderQuiz();
+renderGlossary();
+</script>
+</body>
+</html>
