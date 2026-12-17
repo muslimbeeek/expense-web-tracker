@@ -1,4 +1,4 @@
-# Expense Tracker Full-Stack Web App
+# Expense Tracker Full-Stack Web App 
 
 Personal expense tracking web application built from first principles using a pure Python standard-library HTTP server, raw parameterized PostgreSQL queries, and a React + Tailwind CSS v4 frontend.
 
