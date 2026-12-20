@@ -7,6 +7,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+backend/logs/
+*.log
 
 # Node & frontend
 node_modules/

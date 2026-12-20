@@ -20,7 +20,7 @@ def verify_passwd(plain_passwd: str, hashed_passwd: str) -> bool:
 
 def jwt_create(user_id: int, expires_minutes: int = 30) -> str:
     if not jwt_secret:
-        raise ValueError("JWT_SECRET is not set")
+        raise RuntimeError("JWT_SECRET is not set")
     now = datetime.now(UTC)
     expires_at = now + timedelta(minutes=expires_minutes)
 
@@ -34,7 +34,7 @@ def jwt_create(user_id: int, expires_minutes: int = 30) -> str:
 
 def jwt_verify(token: str) -> dict:
     if not jwt_secret:
-        raise ValueError("JWT_SECRET is not set")
+        raise RuntimeError("JWT_SECRET is not set")
     try:
         return jwt.decode(token, jwt_secret, algorithms=["HS256"])
     except jwt.InvalidTokenError as exc:

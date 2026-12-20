@@ -34,16 +34,27 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Unable to connect to the server. Please try again later.");
+  }
 
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const err = new Error(data.error || `Request failed (${response.status})`);
+    let safeMessage = "Request failed. Please check your input.";
+    if (response.status >= 500) {
+      safeMessage = "Something went wrong on our end. Please try again later.";
+    } else if (typeof data.error === "string" && data.error.trim()) {
+      safeMessage = data.error;
+    }
+    const err = new Error(safeMessage);
     err.status = response.status;
     throw err;
   }

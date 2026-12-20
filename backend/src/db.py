@@ -8,7 +8,7 @@ from src.config import database_url
 @contextmanager
 def get_connection():
     if not database_url:
-        raise ValueError("DATABASE_URL is not set")
+        raise RuntimeError("DATABASE_URL is not set")
     conn = psycopg.connect(database_url)
     try:
         yield conn

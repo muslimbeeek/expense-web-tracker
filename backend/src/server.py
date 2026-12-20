@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from src.logging_config import configure_logging, set_request_id
 from src.router import route_request
+
+logger = logging.getLogger(__name__)
 
 
 def _cors_headers() -> dict[str, str]:
@@ -19,11 +25,20 @@ def _cors_headers() -> dict[str, str]:
 class ExpenseRequestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def _send_json(self, status_code: int, payload: object) -> None:
+    def _send_json(
+        self,
+        status_code: int,
+        payload: object,
+        request_id: str | None = None,
+    ) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        if request_id:
+            self.send_header("X-Request-Id", request_id)
         for key, value in _cors_headers().items():
             self.send_header(key, value)
         self.end_headers()
@@ -51,16 +66,21 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):
         return True, parsed
 
     def _dispatch(self, method: str) -> None:
+        request_id = uuid.uuid4().hex[:12]
+        set_request_id(request_id)
+        started = time.perf_counter()
         parsed = urlparse(self.path)
         clean_path = parsed.path
         query = {k: v[0] if len(v) == 1 else v for k, v in parse_qs(parsed.query).items()}
 
-        ok_body, body_or_err = self._read_json_body()
-        if not ok_body:
-            self._send_json(400, body_or_err)
-            return
-
         try:
+            ok_body, body_or_err = self._read_json_body()
+            if not ok_body:
+                duration_ms = (time.perf_counter() - started) * 1000
+                logger.warning("%s %s -> 400 invalid body (%.1fms)", method, clean_path, duration_ms)
+                self._send_json(400, body_or_err, request_id=request_id)
+                return
+
             status_code, response_data = route_request(
                 method=method,
                 path=clean_path,
@@ -68,13 +88,20 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):
                 body=body_or_err,
                 query=query,
             )
-            self._send_json(status_code, response_data)
-        except ValueError as exc:
-            self._send_json(400, {"error": str(exc)})
-        except PermissionError as exc:
-            self._send_json(403, {"error": str(exc)})
-        except Exception as exc:  # noqa: BLE001
-            self._send_json(500, {"error": f"Internal server error: {exc}"})
+            duration_ms = (time.perf_counter() - started) * 1000
+            if status_code >= 500:
+                logger.error("%s %s -> %d (%.1fms)", method, clean_path, status_code, duration_ms)
+            elif status_code >= 400:
+                logger.warning("%s %s -> %d (%.1fms)", method, clean_path, status_code, duration_ms)
+            else:
+                logger.info("%s %s -> %d (%.1fms)", method, clean_path, status_code, duration_ms)
+            self._send_json(status_code, response_data, request_id=request_id)
+        except Exception:
+            duration_ms = (time.perf_counter() - started) * 1000
+            logger.exception("Unhandled error on %s %s (%.1fms)", method, clean_path, duration_ms)
+            self._send_json(500, {"error": "Internal server error"}, request_id=request_id)
+        finally:
+            set_request_id("-")
 
     def do_OPTIONS(self) -> None:
         self.send_response(204)
@@ -99,18 +126,20 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):
         self._dispatch("DELETE")
 
     def log_message(self, format: str, *args: object) -> None:
-        print(f"[server] {self.address_string()} - {format % args}")
+        # Request logging is handled with timing and request_id inside _dispatch.
+        return
 
 
 def main() -> None:
+    configure_logging()
     host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", "8000"))
     server = ThreadingHTTPServer((host, port), ExpenseRequestHandler)
-    print(f"Listening on http://{host}:{port}")
+    logger.info("Server listening on http://%s:%s", host, port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nShutting down server...")
+        logger.info("Shutting down server")
     finally:
         server.server_close()
 

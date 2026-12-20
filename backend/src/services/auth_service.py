@@ -1,3 +1,5 @@
+import psycopg
+
 from src.auth import hash_passwd, jwt_create, verify_passwd
 from src.repositories.user_repo import create_user, get_user_by_email
 
@@ -19,7 +21,10 @@ def register_user(email: object, password: object):
         raise ValueError("Email already registered")
 
     passwd_hash = hash_passwd(password)
-    return create_user(clean_email, passwd_hash)
+    try:
+        return create_user(clean_email, passwd_hash)
+    except psycopg.errors.UniqueViolation as exc:
+        raise ValueError("Email already registered") from exc
 
 
 def login_user(email: object, password: object) -> dict:

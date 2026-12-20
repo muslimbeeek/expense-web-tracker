@@ -1,14 +1,19 @@
 import json
+import logging
 import threading
 import urllib.error
 import urllib.request
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
+import psycopg
 import pytest
 
+from src import auth as auth_module
 from src.auth import hash_passwd, jwt_create, jwt_verify, verify_passwd
+from src.logging_config import configure_logging, set_request_id
 from src.router import route_request
 from src.server import ExpenseRequestHandler
 from src.services import auth_service, expense_service
@@ -427,3 +432,114 @@ def test_http_server_end_to_end(store: FakeStore) -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_server_hides_internal_error_details(
+    store: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    route_request(
+        "POST",
+        "/auth/register",
+        body={"email": "sec@example.com", "password": "secret123"},
+    )
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ExpenseRequestHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        base = f"http://127.0.0.1:{port}"
+
+        def post_json(path: str, body: dict):
+            data = json.dumps(body).encode("utf-8")
+            req = urllib.request.Request(
+                f"{base}{path}",
+                data=data,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req) as resp:
+                    raw = resp.read().decode("utf-8")
+                    return resp.status, dict(resp.headers), json.loads(raw)
+            except urllib.error.HTTPError as err:
+                raw = err.read().decode("utf-8")
+                return err.code, dict(err.headers), json.loads(raw)
+
+        # Missing JWT_SECRET must become generic 500, not 401 leaking env var name
+        monkeypatch.setattr(auth_module, "jwt_secret", None)
+        st, hdrs, body = post_json(
+            "/auth/login",
+            {"email": "sec@example.com", "password": "secret123"},
+        )
+        assert st == 500
+        assert body == {"error": "Internal server error"}
+        assert "JWT_SECRET" not in json.dumps(body)
+        assert hdrs["X-Content-Type-Options"] == "nosniff"
+        assert hdrs["Cache-Control"] == "no-store"
+
+        # Simulated DB error must never leak host, port, role, or exception text
+        def fail_lookup(_email: str):
+            raise RuntimeError(
+                'password authentication failed for user "postgres" at 127.0.0.1:5432'
+            )
+
+        monkeypatch.setattr(auth_service, "get_user_by_email", fail_lookup)
+        st, hdrs, body = post_json(
+            "/auth/login",
+            {"email": "sec@example.com", "password": "secret123"},
+        )
+        assert st == 500
+        assert body == {"error": "Internal server error"}
+        raw_lower = json.dumps(body).lower()
+        for leaked in ("password", "postgres", "127.0.0.1", "5432"):
+            assert leaked not in raw_lower
+        assert hdrs["X-Content-Type-Options"] == "nosniff"
+        assert hdrs["Cache-Control"] == "no-store"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_register_unique_violation_returns_400(
+    store: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def raise_unique(_email: str, _passwd_hash: str):
+        raise psycopg.errors.UniqueViolation(
+            'duplicate key value violates unique constraint "users_email_key"'
+        )
+
+    monkeypatch.setattr(auth_service, "create_user", raise_unique)
+    st, body = route_request(
+        "POST",
+        "/auth/register",
+        body={"email": "race@example.com", "password": "secret123"},
+    )
+    assert st == 400
+    assert body == {"error": "Email already registered"}
+    assert "users_email_key" not in json.dumps(body)
+
+
+def test_logging_redacts_secrets_and_writes_file(tmp_path: Path) -> None:
+    app_logger = configure_logging(level_name="INFO", log_dir=tmp_path)
+    test_logger = logging.getLogger("src.test_logging")
+    set_request_id("req-abc123")
+    try:
+        test_logger.warning(
+            "Failed auth Bearer super.jwt.token postgresql://alice:topsecret@127.0.0.1:5432/db password=hunter2"
+        )
+        for handler in logging.getLogger().handlers:
+            handler.flush()
+    finally:
+        set_request_id("-")
+
+    assert app_logger.name == "src"
+    log_file = tmp_path / "app.log"
+    assert log_file.exists()
+    contents = log_file.read_text(encoding="utf-8")
+    assert "[req-abc123]" in contents
+    assert "+05:00" in contents
+    assert "super.jwt.token" not in contents
+    assert "topsecret" not in contents
+    assert "hunter2" not in contents
+    assert "[REDACTED]" in contents
